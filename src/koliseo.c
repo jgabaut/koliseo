@@ -278,7 +278,30 @@ void kls_dbg_features(void)
  */
 ptrdiff_t kls_get_pos(const Koliseo *kls)
 {
+    assert(kls);
     return kls->offset;
+}
+
+/**
+ * Returns the size of buffer for the passed Koliseo.
+ * @param kls The Koliseo at hand.
+ * @return A ptrdiff_t value for buffer size.
+ */
+ptrdiff_t kls_get_size(const Koliseo * kls)
+{
+    assert(kls);
+    return kls->size;
+}
+
+/**
+ * Returns wether the passed Koliseo has an active Koliseo_Temp session.
+ * @param kls The Koliseo at hand.
+ * @return A bool value for Koliseo_Temp session open status
+ */
+bool kls_has_temp(const Koliseo * kls)
+{
+    assert(kls);
+    return kls->has_temp;
 }
 
 /**

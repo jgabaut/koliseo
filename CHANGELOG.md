@@ -6,6 +6,7 @@
 
 - `KLS_Region` extension now stores source position of allocation when built with `-DKOLISEO_HAS_LOCATE`
 - Add `ignore_hook_failures` to `KLS_Conf`
+- Add `kls_get_size()`, `kls_has_temp()`
 
 ### Changed
 
