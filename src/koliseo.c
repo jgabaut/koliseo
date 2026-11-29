@@ -1210,7 +1210,7 @@ KLS_Push_Error kls__check_available_nogrow_dbg(Koliseo* kls, ptrdiff_t size, ptr
     const ptrdiff_t available = current->size - current->offset;
     const ptrdiff_t padding = -current->offset & (align - 1);
     if (count == 0) {
-        if (current->conf.allow_zerocount_push != 1) {
+        if (!current->conf.allow_zerocount_push) {
             return KLS_PUSH_ZEROCOUNT;
         } else {
 #ifdef KLS_DEBUG_CORE
@@ -1278,7 +1278,7 @@ KLS_Push_Error kls__check_available_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t 
 #endif // KOLISEO_HAS_LOCATE
 
     // If we got OOM we try to grow
-    if (e == KLS_PUSH_OOM && current->conf.growable == 1 && kls__try_grow(current, (size * count) + padding)) {
+    if (e == KLS_PUSH_OOM && current->conf.growable && kls__try_grow(current, (size * count) + padding)) {
         return KLS_PUSH_OK;
     }
     return e;
@@ -1838,7 +1838,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
             }
         } else {
             // Can't fit without growing.
-            if (current->conf.growable == 1) {
+            if (current->conf.growable) {
                 new_ptr = kls_push_zero_ext(kls, size, align, new_count);
                 if (!new_ptr) {
                     return NULL;
@@ -2047,7 +2047,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
             }
         } else {
             // Can't fit without growing.
-            if (current->conf.growable == 1) {
+            if (current->conf.growable) {
                 new_ptr = kls_temp_push_zero_ext(t_kls, size, align, new_count);
                 if (!new_ptr) {
                     return NULL;
