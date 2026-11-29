@@ -41,10 +41,11 @@ int main(int argc, char **argv)
     printf("\n\nDemo for Koliseo, using API lvl [%i], version %s \n",
 	   int_koliseo_version(), string_koliseo_version());
 
-    int block_usage_with_open_temp = 0;
-    int allow_zerocount_push = 0;
-    int growable = 0;
-    KLS_Conf kls_config = kls_conf_init(1, 1, block_usage_with_open_temp, allow_zerocount_push, growable, NULL, "./static/debug_log.txt");
+    bool block_usage_with_open_temp = false;
+    bool allow_zerocount_push = false;
+    bool growable = false;
+    bool ignore_hook_failures = false;
+    KLS_Conf kls_config = kls_conf_init(true, 1, block_usage_with_open_temp, allow_zerocount_push, growable, ignore_hook_failures, NULL, "./static/debug_log.txt");
     printf("[Init Koliseo] [size: %i]\n", KLS_DEFAULT_SIZE);
     Koliseo *kls = kls_new_conf(KLS_DEFAULT_SIZE, kls_config);
 

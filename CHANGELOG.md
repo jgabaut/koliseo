@@ -5,6 +5,7 @@
 ### Added
 
 - `KLS_Region` extension now stores source position of allocation when built with `-DKOLISEO_HAS_LOCATE`
+- Add `ignore_hook_failures` to `KLS_Conf`
 
 ### Changed
 
@@ -22,7 +23,7 @@
 - `KLS_Conf` fields are now `bool` where convenient
 - `kls_clear`, `kls_free` and `kls_temp_end` now return `bool`
 - All hooks now return `bool`
-- When a hook is registered, hook failure now causes the calling function to fail (`NULL` return, for now)
+- When a hook is registered, hook failure now causes the calling function to fail (`NULL` return, for now) unless `conf.ignore_hook_failures` is set
 
 ## [0.6.6] - 2026-11-22
 

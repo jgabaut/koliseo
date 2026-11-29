@@ -235,19 +235,20 @@ typedef struct KLS_Hooks {
  * @see Koliseo
  */
 typedef struct KLS_Conf {
-    bool collect_stats; /**< If set to 1, make the Koliseo collect performance stats.*/
+    bool collect_stats; /**< If set, make the Koliseo collect performance stats.*/
     int verbose_lvl; /**< If > 0, makes the Koliseo try to acquire kls_log_fp from kls_log_filepath.*/
     FILE *log_fp; /**< FILE pointer used by the Koliseo to print its kls_log() output.*/
     const char *log_filepath; /**< String representing the path to the Koliseo logfile.*/
-    bool block_while_has_temp; /**< If set to 1, make the Koliseo reject push calls while it has an open Koliseo_Temp.*/
-    bool allow_zerocount_push; /**< If set to 1, make the Koliseo accept push calls with a count of 0.*/
-    bool growable; /**< If set to 1, make the Koliseo grow when a out of memory for a push call.*/
+    bool block_while_has_temp; /**< If set, make the Koliseo reject push calls while it has an open Koliseo_Temp.*/
+    bool allow_zerocount_push; /**< If set, make the Koliseo accept push calls with a count of 0.*/
+    bool growable; /**< If set, make the Koliseo grow when a out of memory for a push call.*/
+    bool ignore_hook_failures; /**< If set, make the Koliseo ignore hook failures.*/
     KLS_Err_Handlers err_handlers; /**< Used to pass custom error handlers for push calls.*/
 } KLS_Conf;
 
-KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, FILE* log_fp, const char* log_filepath, KLS_Err_Handlers err_handlers);
+KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath, KLS_Err_Handlers err_handlers);
 
-KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, FILE* log_fp, const char* log_filepath);
+KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath);
 
 void kls_dbg_features(void);
 
@@ -281,13 +282,13 @@ extern KLS_Stats KLS_STATS_DEFAULT;
  * Defines a format string for KLS_Conf.
  * @see KLS_Conf_Arg()
  */
-#define KLS_Conf_Fmt "KLS_Conf { collect_stats: %i, verbose_lvl: %i, log_filepath: \"%s\", log_fp: %p, block_while_has_temp: %i, allow_zerocount_push: %i }"
+#define KLS_Conf_Fmt "KLS_Conf { collect_stats: %i, verbose_lvl: %i, log_filepath: \"%s\", log_fp: %p, block_while_has_temp: %i, allow_zerocount_push: %i, growable: %i, ignore_hook_failures: %i }"
 
 /**
  * Defines a format macro for KLS_Conf args.
  * @see KLS_Conf_Fmt
  */
-#define KLS_Conf_Arg(conf) (conf.collect_stats),(conf.verbose_lvl),(conf.log_filepath),(void*)(conf.log_fp),(conf.block_while_has_temp),(conf.allow_zerocount_push)
+#define KLS_Conf_Arg(conf) (conf.collect_stats),(conf.verbose_lvl),(conf.log_filepath),(void*)(conf.log_fp),(conf.block_while_has_temp),(conf.allow_zerocount_push),(conf.growable),(conf.ignore_hook_failures)
 
 /**
  * Defines a format string for KLS_Stats.

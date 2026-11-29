@@ -24,6 +24,7 @@ KLS_Conf KLS_DEFAULT_CONF = {
     .allow_zerocount_push = false,
     .log_fp = NULL,
     .growable = false,
+    .ignore_hook_failures = false,
     .log_filepath = "",
     .err_handlers = {
 #ifndef KOLISEO_HAS_LOCATE
@@ -164,7 +165,7 @@ void KLS_ZEROCOUNT_default_handler_dbg__(Koliseo* kls, ptrdiff_t available, ptrd
  * Passes custom error handlers for errors in push calls.
  * @see KLS_Conf
  */
-KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, FILE* log_fp, const char* log_filepath, KLS_Err_Handlers err_handlers)
+KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath, KLS_Err_Handlers err_handlers)
 {
     KLS_Conf res = {0};
     res.collect_stats = collect_stats;
@@ -172,6 +173,7 @@ KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_w
     res.block_while_has_temp = block_while_has_temp;
     res.allow_zerocount_push = allow_zerocount_push;
     res.growable = growable;
+    res.ignore_hook_failures = ignore_hook_failures;
     res.log_fp = log_fp;
     res.log_filepath = log_filepath;
 
@@ -212,10 +214,10 @@ KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_w
  * Used to prepare a KLS_Conf.
  * @see KLS_Conf
  */
-KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, FILE* log_fp, const char* log_filepath)
+KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath)
 {
     KLS_Err_Handlers err_handlers = KLS_DEFAULT_ERR_HANDLERS;
-    return kls_conf_init_handled(collect_stats, verbose_lvl, block_while_has_temp, allow_zerocount_push, growable, log_fp, log_filepath, err_handlers);
+    return kls_conf_init_handled(collect_stats, verbose_lvl, block_while_has_temp, allow_zerocount_push, growable, ignore_hook_failures, log_fp, log_filepath, err_handlers);
 }
 
 /**
@@ -581,7 +583,7 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_fr
             // Call on_new extension
             if (!kls->hooks.on_new_handler(kls)) {
                 fprintf(stderr, "[ERROR]    [%s()]:  on_new handler failed.\n", __func__);
-                return NULL;
+                if (!kls->conf.ignore_hook_failures) return NULL;
             }
         }
     } else {
@@ -1460,7 +1462,7 @@ void *kls_push_zero_ext_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
         if (!current->hooks.on_push_handler(current, padding, __func__, NULL, loc)) {
 #endif // KOLISEO_HAS_LOCATE
             fprintf(stderr, "[ERROR]    [%s()]:  on_push handler failed.\n", __func__);
-            return NULL;
+            if (!current->conf.ignore_hook_failures) return NULL;
         }
     }
     return p;
@@ -1553,7 +1555,7 @@ void *kls_temp_push_zero_ext_dbg(Koliseo_Temp *t_kls, ptrdiff_t size,
         if (!current->hooks.on_temp_push_handler(t_kls, padding, __func__, NULL, loc)) {
 #endif
             fprintf(stderr, "[ERROR]     [%s()]:  on_temp_push handler failed.\n", __func__);
-            return NULL;
+            if (!current->conf.ignore_hook_failures) return NULL;
         }
     }
     return res.p;
@@ -1808,7 +1810,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
 #else
                 if (!current->hooks.on_repush_last_handler(current, padding, __func__, NULL, loc)) {
 #endif
-                    return NULL;
+                    if (!current->conf.ignore_hook_failures) return NULL;
                 }
             }
         } else {
@@ -2017,7 +2019,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
 #else
                 if (!current->hooks.on_temp_repush_last_handler(t_kls, padding, __func__, NULL, loc)) {
 #endif // KOLISEO_HAS_LOCATE
-                    return NULL;
+                    if (!current->conf.ignore_hook_failures) return NULL;
                 }
             }
         } else {
@@ -2186,7 +2188,7 @@ bool kls_clear(Koliseo *kls)
             if (kls->hooks.on_new_handler) {
                 if (!kls->hooks.on_new_handler(kls)) {
                     fprintf(stderr, "[ERROR]    [%s()]:  on_new handler failed.\n", __func__);
-                    return false;
+                    if (!kls->conf.ignore_hook_failures) return false;
                 }
             }
         }
@@ -2318,7 +2320,7 @@ Koliseo_Temp *kls_temp_start_dbg(Koliseo *kls, Koliseo_Loc loc)
         // Call on_temp_start extension
         if (!current->hooks.on_temp_start_handler(tmp)) {
             fprintf(stderr, "[ERROR]    [%s()]:  on_temp_start handler failed.\n", __func__);
-            return NULL;
+            if (!current->conf.ignore_hook_failures) return NULL;
         }
     }
 #ifdef KLS_DEBUG_CORE
