@@ -19,6 +19,7 @@
 - Drop include of `profileapi.h` on `_WIN32` builds
 - Use `$(prefix)` for `TARGET_INSTALL_DIR`
 - Use `$(libdir)` and `$(includedir)` for `install`
+- `KLS_Conf` fields are now `bool` where convenient
 - `kls_clear`, `kls_free` and `kls_temp_end` now return `bool`
 - All hooks now return `bool`
 - When a hook is registered, hook failure now causes the calling function to fail (`NULL` return, for now)

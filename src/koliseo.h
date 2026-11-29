@@ -235,19 +235,19 @@ typedef struct KLS_Hooks {
  * @see Koliseo
  */
 typedef struct KLS_Conf {
-    int collect_stats; /**< If set to 1, make the Koliseo collect performance stats.*/
+    bool collect_stats; /**< If set to 1, make the Koliseo collect performance stats.*/
     int verbose_lvl; /**< If > 0, makes the Koliseo try to acquire kls_log_fp from kls_log_filepath.*/
     FILE *log_fp; /**< FILE pointer used by the Koliseo to print its kls_log() output.*/
     const char *log_filepath; /**< String representing the path to the Koliseo logfile.*/
-    int block_while_has_temp; /**< If set to 1, make the Koliseo reject push calls while it has an open Koliseo_Temp.*/
-    int allow_zerocount_push; /**< If set to 1, make the Koliseo accept push calls with a count of 0.*/
-    int growable; /**< If set to 1, make the Koliseo grow when a out of memory for a push call.*/
+    bool block_while_has_temp; /**< If set to 1, make the Koliseo reject push calls while it has an open Koliseo_Temp.*/
+    bool allow_zerocount_push; /**< If set to 1, make the Koliseo accept push calls with a count of 0.*/
+    bool growable; /**< If set to 1, make the Koliseo grow when a out of memory for a push call.*/
     KLS_Err_Handlers err_handlers; /**< Used to pass custom error handlers for push calls.*/
 } KLS_Conf;
 
-KLS_Conf kls_conf_init_handled(int collect_stats, int verbose_lvl, int block_while_has_temp, int allow_zerocount_push, int growable, FILE* log_fp, const char* log_filepath, KLS_Err_Handlers err_handlers);
+KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, FILE* log_fp, const char* log_filepath, KLS_Err_Handlers err_handlers);
 
-KLS_Conf kls_conf_init(int collect_stats, int verbose_lvl, int block_while_has_temp, int allow_zerocount_push, int growable, FILE* log_fp, const char* log_filepath);
+KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, FILE* log_fp, const char* log_filepath);
 
 void kls_dbg_features(void);
 

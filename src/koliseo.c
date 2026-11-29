@@ -18,12 +18,12 @@
 #include "koliseo.h"
 
 KLS_Conf KLS_DEFAULT_CONF = {
-    .collect_stats = 0,
+    .collect_stats = false,
     .verbose_lvl = 0,
-    .block_while_has_temp = 1,
-    .allow_zerocount_push = 0,
+    .block_while_has_temp = true,
+    .allow_zerocount_push = false,
     .log_fp = NULL,
-    .growable = 0,
+    .growable = false,
     .log_filepath = "",
     .err_handlers = {
 #ifndef KOLISEO_HAS_LOCATE
@@ -164,7 +164,7 @@ void KLS_ZEROCOUNT_default_handler_dbg__(Koliseo* kls, ptrdiff_t available, ptrd
  * Passes custom error handlers for errors in push calls.
  * @see KLS_Conf
  */
-KLS_Conf kls_conf_init_handled(int collect_stats, int verbose_lvl, int block_while_has_temp, int allow_zerocount_push, int growable, FILE* log_fp, const char* log_filepath, KLS_Err_Handlers err_handlers)
+KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, FILE* log_fp, const char* log_filepath, KLS_Err_Handlers err_handlers)
 {
     KLS_Conf res = {0};
     res.collect_stats = collect_stats;
@@ -212,7 +212,7 @@ KLS_Conf kls_conf_init_handled(int collect_stats, int verbose_lvl, int block_whi
  * Used to prepare a KLS_Conf.
  * @see KLS_Conf
  */
-KLS_Conf kls_conf_init(int collect_stats, int verbose_lvl, int block_while_has_temp, int allow_zerocount_push, int growable, FILE* log_fp, const char* log_filepath)
+KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, FILE* log_fp, const char* log_filepath)
 {
     KLS_Err_Handlers err_handlers = KLS_DEFAULT_ERR_HANDLERS;
     return kls_conf_init_handled(collect_stats, verbose_lvl, block_while_has_temp, allow_zerocount_push, growable, log_fp, log_filepath, err_handlers);
@@ -753,7 +753,7 @@ Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_pat
             __func__);
 #endif
     KLS_Conf k = (KLS_Conf) {
-        .collect_stats = 1,.verbose_lvl =
+        .collect_stats = true,.verbose_lvl =
                              1,.log_filepath = output_path,
 #ifndef KOLISEO_HAS_LOCATE
                                .err_handlers.OOM_handler = (err_handlers.OOM_handler != NULL ? err_handlers.OOM_handler : &KLS_OOM_default_handler__),
@@ -876,7 +876,7 @@ Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, kls_alloc_func alloc_func
             __func__);
 #endif
     KLS_Conf k = (KLS_Conf) {
-        .collect_stats = 1,.verbose_lvl = 0,
+        .collect_stats = true,.verbose_lvl = 0,
 #ifndef KOLISEO_HAS_LOCATE
         .err_handlers.OOM_handler = ( err_handlers.OOM_handler != NULL ? err_handlers.OOM_handler : &KLS_OOM_default_handler__),
         .err_handlers.PTRDIFF_MAX_handler = ( err_handlers.PTRDIFF_MAX_handler != NULL ? err_handlers.PTRDIFF_MAX_handler : &KLS_PTRDIFF_MAX_default_handler__),
@@ -1032,7 +1032,7 @@ bool kls_set_conf(Koliseo *kls, KLS_Conf conf)
     }
 
 #ifndef KLS_DEBUG_CORE
-    if (kls->conf.collect_stats == 1) {
+    if (kls->conf.collect_stats) {
         fprintf(stderr,
                 "[WARN]    [%s()]: KLS_DEBUG_CORE is not defined. Stats may not be collected in full.\n",
                 __func__);
@@ -1137,7 +1137,7 @@ KLS_Push_Result kls__advance_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t align, 
 #ifdef KLS_DEBUG_CORE
     kls_log(current, "KLS", "Pushed zeroes on KLS, size (%s). Curr offset: { %p }.", h_size, current->data + current->offset);
 #endif
-    if (current->conf.collect_stats == 1) {
+    if (current->conf.collect_stats) {
         current->stats.tot_pushes += 1;
     }
     return (KLS_Push_Result) {
@@ -1322,7 +1322,7 @@ KLS_Push_Result kls__temp_advance_dbg(Koliseo_Temp* kls_t, ptrdiff_t size, ptrdi
 #ifdef KLS_DEBUG_CORE
     kls_log(current, "KLS", "Pushed zeroes on Temp_KLS, size (%s). Curr offset: { %p }.", h_size, current->data + current->offset);
 #endif
-    if (current->conf.collect_stats == 1) {
+    if (current->conf.collect_stats) {
         current->stats.tot_temp_pushes += 1;
     }
     return (KLS_Push_Result) {
@@ -2374,7 +2374,7 @@ bool kls_temp_end(Koliseo_Temp *tmp_kls)
 
     KLS_ASAN_POISON(kls_ref->data + new_offset, old_offset - new_offset);
     tmp_kls = NULL; // statement with no effect TODO: Clear tmp_kls from caller
-    if (kls_ref->conf.collect_stats == 1) {
+    if (kls_ref->conf.collect_stats) {
         kls_ref->stats.tot_temp_pushes = 0;
         kls_ref->stats.tot_temp_pops = 0;
     }
@@ -2409,7 +2409,7 @@ void *kls_pop(Koliseo *kls, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count)
     kls_log(kls, "KLS", "Popped (%td) for KLS. Curr offset: { %p }",
             size, kls->data + kls->offset);
 #endif
-    if (kls->conf.collect_stats == 1) {
+    if (kls->conf.collect_stats) {
         kls->stats.tot_pops += 1;
     }
     return p;
@@ -2449,7 +2449,7 @@ void *kls_temp_pop(Koliseo_Temp *t_kls, ptrdiff_t size, ptrdiff_t align,
 #ifdef KLS_DEBUG_CORE
     kls_log(kls, "KLS", "Popped (%td) for Temp_KLS. Curr offset: { %p }.", size, kls->data + kls->offset);
 #endif
-    if (kls->conf.collect_stats == 1) {
+    if (kls->conf.collect_stats) {
         kls->stats.tot_temp_pops += 1;
     }
     return p;
