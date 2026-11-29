@@ -315,7 +315,7 @@ typedef struct Koliseo {
     ptrdiff_t size;	/**< Size of data field.*/
     ptrdiff_t offset;	  /**< Current position of memory pointer.*/
     ptrdiff_t prev_offset;     /**< Previous position of memory pointer.*/
-    int has_temp;     /**< When == 1, a Koliseo_Temp is currently active on this Koliseo.*/
+    bool has_temp;     /**< When set, a Koliseo_Temp is currently active on this Koliseo.*/
     KLS_Conf conf; /**< Contains flags to change the Koliseo behaviour.*/
     KLS_Stats stats; /**< Contains stats for Koliseo performance analysis.*/
     struct Koliseo_Temp *t_kls;	    /**< Points to related active Kolieo_Temp, when has_temp == 1.*/

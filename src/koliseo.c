@@ -578,7 +578,7 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_fr
         kls->size = size;
         kls->offset = sizeof(*kls);
         kls->prev_offset = kls->offset;
-        kls->has_temp = 0;
+        kls->has_temp = false;
         kls->t_kls = NULL;
         kls_set_conf(kls, KLS_DEFAULT_CONF);
         kls->stats = KLS_STATS_DEFAULT;
@@ -1125,7 +1125,7 @@ KLS_Push_Result kls__advance_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t align, 
             .error = KLS_PUSH_NULL,
         };
     }
-    if ((kls->has_temp == 1) && (kls->conf.block_while_has_temp == 1)) {
+    if ((kls->has_temp) && (kls->conf.block_while_has_temp)) {
         return (KLS_Push_Result) {
             .p = NULL,
             .error = KLS_PUSH_WITH_TEMP_ACTIVE,
@@ -1760,7 +1760,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
 #endif // KOLISEO_HAS_LOCATE
         return NULL;
     }
-    if (kls->has_temp == 1 && kls->conf.block_while_has_temp == 1) {
+    if (kls->has_temp && kls->conf.block_while_has_temp) {
         fprintf(stderr, "%s(): kls has an active temp\n", __func__);
         return NULL;
     }
@@ -2237,7 +2237,7 @@ bool kls_free(Koliseo *kls)
     }
     Koliseo* current = kls;
     while (current) {
-        if (current->has_temp == 1) {
+        if (current->has_temp) {
 #ifdef KLS_DEBUG_CORE
             kls_log(current, "KLS",
                     "API Level { %i } -> KLS had an active Koliseo_Temp.",
@@ -2337,7 +2337,7 @@ Koliseo_Temp *kls_temp_start_dbg(Koliseo *kls, Koliseo_Loc loc)
             KLS_Conf_Arg(current->conf));
 #endif
 
-    current->has_temp = 1;
+    current->has_temp = true;
     current->t_kls = tmp;
     if (current->hooks.on_temp_start_handler != NULL) {
         // Call on_temp_start extension
@@ -2379,7 +2379,7 @@ bool kls_temp_end(Koliseo_Temp *tmp_kls)
 #ifdef KLS_DEBUG_CORE
     kls_log(kls_ref, "KLS", "Ended Temp KLS.");
 #endif
-    tmp_kls->kls->has_temp = 0;
+    tmp_kls->kls->has_temp = false;
     tmp_kls->kls->t_kls = NULL;
 #if defined(__SANITIZE_ADDRESS__)
     ptrdiff_t old_offset = tmp_kls->kls->offset;
