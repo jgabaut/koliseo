@@ -318,6 +318,18 @@ ptrdiff_t kls_get_size(const Koliseo * kls)
 }
 
 /**
+ * Returns the available size of buffer for the passed Koliseo.
+ * @param kls The Koliseo at hand.
+ * @return A ptrdiff_t value for available buffer size.
+ */
+ptrdiff_t kls_get_available(const Koliseo * kls)
+{
+    assert(kls);
+    assert(kls->size >= kls->offset);
+    return kls->size - kls->offset;
+}
+
+/**
  * Returns wether the passed Koliseo has an active Koliseo_Temp session.
  * @param kls The Koliseo at hand.
  * @return A bool value for Koliseo_Temp session open status
