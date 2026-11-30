@@ -493,6 +493,7 @@ void* kls__handle_push_result_dbg(Koliseo* kls, KLS_Push_Result r, ptrdiff_t siz
         }
         break;
         }
+        assert(!r.p);
     }
     return r.p;
 }
@@ -1554,21 +1555,22 @@ void *kls_temp_push_zero_ext_dbg(Koliseo_Temp *t_kls, ptrdiff_t size,
 {
 
     ptrdiff_t padding = 0;
-
-#ifndef KOLISEO_HAS_LOCATE
-    KLS_Push_Result res = kls__temp_advance(t_kls, size, align, count, &padding, __func__);
-#else
-    KLS_Push_Result res = kls__temp_advance_dbg(t_kls, size, align, count, &padding, __func__, loc);
-#endif // KOLISEO_HAS_LOCATE
-    if (res.error) return NULL;
-    //Zero new area
-    memset(res.p, 0, size * count);
-
     Koliseo* kls = t_kls->kls;
     Koliseo* current = kls;
     while (current->next != NULL) {
         current = current->next;
     }
+
+#ifndef KOLISEO_HAS_LOCATE
+    KLS_Push_Result res = kls__temp_advance(t_kls, size, align, count, &padding, __func__);
+    void* p = kls__handle_push_result(current, res, size, align, count, padding, __func__);
+#else
+    KLS_Push_Result res = kls__temp_advance_dbg(t_kls, size, align, count, &padding, __func__, loc);
+    void* p = kls__handle_push_result_dbg(current, res, size, align, count, padding, __func__, loc);
+#endif // KOLISEO_HAS_LOCATE
+    if (!p) return NULL;
+    //Zero new area
+    memset(p, 0, size * count);
 
     if (current->hooks.on_temp_push_handler != NULL) {
         // Call on_temp_push extension with empty user arg
@@ -1581,7 +1583,7 @@ void *kls_temp_push_zero_ext_dbg(Koliseo_Temp *t_kls, ptrdiff_t size,
             if (!current->conf.ignore_hook_failures) return NULL;
         }
     }
-    return res.p;
+    return p;
 }
 
 #ifndef KOLISEO_HAS_LOCATE

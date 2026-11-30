@@ -15,6 +15,7 @@
   - `KLS_PTRDIFF_MAX_default_handler__`
   - `KLS_ZEROCOUNT_default_handler__`
   - All occurrences in lib code
+- `kls_temp_push_zero_ext` now invokes error handlers, consistent with `kls_temp_repush`
 - Drop `KLS_Stats.worst_pushcall_time`
 - Drop `Koliseo.hooks_len`
 - Drop `_POSIX_C_SOURCE` definition
