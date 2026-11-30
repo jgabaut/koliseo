@@ -468,21 +468,21 @@ KLS_Push_Error kls__check_available_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t 
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_push_zero(Koliseo * kls, ptrdiff_t size, ptrdiff_t align,
-                    ptrdiff_t count);
+                    ptrdiff_t count, KLS_Push_Error *error);
 #else
 void *kls_push_zero_dbg(Koliseo * kls, ptrdiff_t size, ptrdiff_t align,
-                        ptrdiff_t count, Koliseo_Loc loc);
+                        ptrdiff_t count, KLS_Push_Error *error, Koliseo_Loc loc);
 
-#define kls_push_zero(kls, size, align, count) kls_push_zero_dbg((kls), (size), (align), (count), KLS_HERE)
+#define kls_push_zero(kls, size, align, count, errbuf) kls_push_zero_dbg((kls), (size), (align), (count), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_push_zero_ext(Koliseo * kls, ptrdiff_t size, ptrdiff_t align,
-                        ptrdiff_t count);
+                        ptrdiff_t count, KLS_Push_Error *error);
 #else
 void *kls_push_zero_ext_dbg(Koliseo * kls, ptrdiff_t size, ptrdiff_t align,
-                            ptrdiff_t count, Koliseo_Loc loc);
-#define kls_push_zero_ext(kls, size, align, count) kls_push_zero_ext_dbg((kls), (size), (align), (count), KLS_HERE)
+                            ptrdiff_t count, KLS_Push_Error *error, Koliseo_Loc loc);
+#define kls_push_zero_ext(kls, size, align, count, errbuf) kls_push_zero_ext_dbg((kls), (size), (align), (count), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KOLISEO_HAS_LOCATE
@@ -503,26 +503,26 @@ bool kls_contains_pointer(const Koliseo *kls, const void *ptr);
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_repush(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
-                 ptrdiff_t old_count, ptrdiff_t new_count);
+                 ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error);
 #else
 void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
-                     ptrdiff_t old_count, ptrdiff_t new_count, Koliseo_Loc loc);
-#define kls_repush(kls, old, size, align, old_count, new_count) kls_repush_dbg((kls), (old), (size), (align), (old_count), (new_count), KLS_HERE)
+                     ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error, Koliseo_Loc loc);
+#define kls_repush(kls, old, size, align, old_count, new_count, errbuf) kls_repush_dbg((kls), (old), (size), (align), (old_count), (new_count), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_temp_repush(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdiff_t align,
-                      ptrdiff_t old_count, ptrdiff_t new_count);
+                      ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error);
 #else
 void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdiff_t align,
-                          ptrdiff_t old_count, ptrdiff_t new_count, Koliseo_Loc loc);
-#define kls_temp_repush(t_kls, old, size, align, old_count, new_count) kls_temp_repush_dbg((t_kls), (old), (size), (align), (old_count), (new_count), KLS_HERE)
+                          ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error, Koliseo_Loc loc);
+#define kls_temp_repush(t_kls, old, size, align, old_count, new_count, errbuf) kls_temp_repush_dbg((t_kls), (old), (size), (align), (old_count), (new_count), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 /**
  * Macro used to request memory for an array of type values from a Koliseo.
  */
-#define KLS_PUSH_ARR(kls, type, count) (type*)kls_push_zero_ext((kls), sizeof(type), KLS_ALIGNOF(type), (count))
+#define KLS_PUSH_ARR(kls, type, count) (type*)kls_push_zero_ext((kls), sizeof(type), KLS_ALIGNOF(type), (count), NULL)
 
 /**
  * Macro used to format a cstring into a Koliseo.
@@ -539,12 +539,12 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
 /**
  * Macro used to repush memory for dinamic arrays from a Koliseo.
  */
-#define KLS_REPUSH(kls, old, type, old_count, new_count) (type*)kls_repush((kls), (old), sizeof(type), KLS_ALIGNOF(type), (old_count), (new_count))
+#define KLS_REPUSH(kls, old, type, old_count, new_count) (type*)kls_repush((kls), (old), sizeof(type), KLS_ALIGNOF(type), (old_count), (new_count), NULL)
 
 /**
  * Macro used to repush memory for dinamic arrays from a Koliseo_Temp.
  */
-#define KLS_REPUSH_T(t_kls, old, type, old_count, new_count) (type*)kls_temp_repush((t_kls), (old), sizeof(type), KLS_ALIGNOF(type), (old_count), (new_count))
+#define KLS_REPUSH_T(t_kls, old, type, old_count, new_count) (type*)kls_temp_repush((t_kls), (old), sizeof(type), KLS_ALIGNOF(type), (old_count), (new_count), NULL)
 
 /**
  * Macro used to request memory for an array of type values from a Koliseo, and assign a name and a description to the region item.
@@ -612,11 +612,11 @@ bool kls_temp_end(Koliseo_Temp * tmp_kls);
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_temp_push_zero_ext(Koliseo_Temp * t_kls, ptrdiff_t size,
-                             ptrdiff_t align, ptrdiff_t count);
+                             ptrdiff_t align, ptrdiff_t count, KLS_Push_Error *error);
 #else
 void *kls_temp_push_zero_ext_dbg(Koliseo_Temp * t_kls, ptrdiff_t size,
-                                 ptrdiff_t align, ptrdiff_t count, Koliseo_Loc loc);
-#define kls_temp_push_zero_ext(t_kls, size, align, count) kls_temp_push_zero_ext_dbg((t_kls), (size), (align), (count), KLS_HERE)
+                                 ptrdiff_t align, ptrdiff_t count, KLS_Push_Error *error, Koliseo_Loc loc);
+#define kls_temp_push_zero_ext(t_kls, size, align, count, errbuf) kls_temp_push_zero_ext_dbg((t_kls), (size), (align), (count), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KOLISEO_HAS_LOCATE
@@ -639,7 +639,7 @@ void print_dbg_temp_kls(const Koliseo_Temp * t_kls);
 /**
  * Macro used to request memory for an array of type values from a Koliseo_Temp.
  */
-#define KLS_PUSH_ARR_T(kls_temp, type, count) (type*)kls_temp_push_zero_ext((kls_temp), sizeof(type), KLS_ALIGNOF(type), (count))
+#define KLS_PUSH_ARR_T(kls_temp, type, count) (type*)kls_temp_push_zero_ext((kls_temp), sizeof(type), KLS_ALIGNOF(type), (count), NULL)
 
 /**
  * Macro used to format a cstring into a Koliseo_Temp.

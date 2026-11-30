@@ -1400,23 +1400,26 @@ void *kls_push(Koliseo *kls, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count)
  * @param size The size for data to push.
  * @param align The alignment for data to push.
  * @param count The multiplicative quantity to scale data size to push for.
+ * @param error Buffer for error reporting.
  * @return A void pointer to the start of memory just pushed to the Koliseo, or NULL for errors.
  * @see kls__advance
  */
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_push_zero(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
-                    ptrdiff_t count)
+                    ptrdiff_t count, KLS_Push_Error *error)
 #else
 void *kls_push_zero_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
-                        ptrdiff_t count, Koliseo_Loc loc)
+                        ptrdiff_t count, KLS_Push_Error *error, Koliseo_Loc loc)
 #endif // KOLISEO_HAS_LOCATE
 {
     ptrdiff_t padding = 0;
 #ifndef KOLISEO_HAS_LOCATE
     KLS_Push_Result res = kls__advance(kls, size, align, count, &padding, __func__);
+    if (res.error != KLS_PUSH_OK && error) *error = res.error;
     void* p = kls__handle_push_result(kls, res, size, align, count, padding, __func__);
 #else
     KLS_Push_Result res = kls__advance_dbg(kls, size, align, count, &padding, __func__, loc);
+    if (res.error != KLS_PUSH_OK && error) *error = res.error;
     void* p = kls__handle_push_result_dbg(kls, res, size, align, count, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
     if (!p) return NULL;
@@ -1432,25 +1435,28 @@ void *kls_push_zero_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
  * @param size The size for data to push.
  * @param align The alignment for data to push.
  * @param count The multiplicative quantity to scale data size to push for.
+ * @param error Buffer for error reporting.
  * @return A void pointer to the start of memory just pushed to the Koliseo, or NULL for errors.
  * @see kls__advance
  * @see KLS_Hooks
  */
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_push_zero_ext(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
-                        ptrdiff_t count)
+                        ptrdiff_t count, KLS_Push_Error *error)
 #else
 void *kls_push_zero_ext_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
-                            ptrdiff_t count, Koliseo_Loc loc)
+                            ptrdiff_t count, KLS_Push_Error *error, Koliseo_Loc loc)
 #endif // KOLISEO_HAS_LOCATE
 {
 
     ptrdiff_t padding = 0;
 #ifndef KOLISEO_HAS_LOCATE
     KLS_Push_Result res = kls__advance(kls, size, align, count, &padding, __func__);
+    if (res.error != KLS_PUSH_OK && error) *error = res.error;
     void* p = kls__handle_push_result(kls, res, size, align, count, padding, __func__);
 #else
     KLS_Push_Result res = kls__advance_dbg(kls, size, align, count, &padding, __func__, loc);
+    if (res.error != KLS_PUSH_OK && error) *error = res.error;
     void* p = kls__handle_push_result_dbg(kls, res, size, align, count, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
     if (!p) return NULL;
@@ -1504,7 +1510,8 @@ char* kls_vsprintf_dbg(Koliseo* kls, Koliseo_Loc loc, const char* fmt, va_list a
 #ifndef KOLISEO_HAS_LOCATE
     char* str = KLS_PUSH_ARR(kls, char, len+1);
 #else
-    char* str = kls_push_zero_ext_dbg(kls, sizeof(char), KLS_ALIGNOF(char), len+1, loc);
+    KLS_Push_Error error = 0;
+    char* str = kls_push_zero_ext_dbg(kls, sizeof(char), KLS_ALIGNOF(char), len+1, &error, loc);
 #endif // KOLISEO_HAS_LOCATE
     vsnprintf(str, len+1, fmt, args_copy);
     va_end(args_copy);
@@ -1542,15 +1549,16 @@ char* kls_sprintf_dbg(Koliseo* kls, Koliseo_Loc loc, const char* fmt, ...)
  * @param size The size for data to push.
  * @param align The alignment for data to push.
  * @param count The multiplicative quantity to scale data size to push for.
+ * @param error Buffer for error reporting.
  * @return A void pointer to the start of memory just pushed to the referred Koliseo.
  * @see kls__temp_advance
  */
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_temp_push_zero_ext(Koliseo_Temp *t_kls, ptrdiff_t size,
-                             ptrdiff_t align, ptrdiff_t count)
+                             ptrdiff_t align, ptrdiff_t count, KLS_Push_Error *error)
 #else
 void *kls_temp_push_zero_ext_dbg(Koliseo_Temp *t_kls, ptrdiff_t size,
-                                 ptrdiff_t align, ptrdiff_t count, Koliseo_Loc loc)
+                                 ptrdiff_t align, ptrdiff_t count, KLS_Push_Error *error, Koliseo_Loc loc)
 #endif // KOLISEO_HAS_LOCATE
 {
 
@@ -1563,9 +1571,11 @@ void *kls_temp_push_zero_ext_dbg(Koliseo_Temp *t_kls, ptrdiff_t size,
 
 #ifndef KOLISEO_HAS_LOCATE
     KLS_Push_Result res = kls__temp_advance(t_kls, size, align, count, &padding, __func__);
+    if (res.error != KLS_PUSH_OK && error) *error = res.error;
     void* p = kls__handle_push_result(current, res, size, align, count, padding, __func__);
 #else
     KLS_Push_Result res = kls__temp_advance_dbg(t_kls, size, align, count, &padding, __func__, loc);
+    if (res.error != KLS_PUSH_OK && error) *error = res.error;
     void* p = kls__handle_push_result_dbg(current, res, size, align, count, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
     if (!p) return NULL;
@@ -1598,7 +1608,8 @@ char* kls_temp_vsprintf_dbg(Koliseo_Temp* kls_t, Koliseo_Loc loc, const char* fm
 #ifndef KOLISEO_HAS_LOCATE
     char* str = KLS_PUSH_ARR_T(kls_t, char, len+1);
 #else
-    char* str = kls_temp_push_zero_ext_dbg(kls_t, sizeof(char), KLS_ALIGNOF(char), len+1, loc);
+    KLS_Push_Error error = 0;
+    char* str = kls_temp_push_zero_ext_dbg(kls_t, sizeof(char), KLS_ALIGNOF(char), len+1, &error, loc);
 #endif // KOLISEO_HAS_LOCATE
     vsnprintf(str, len+1, fmt, args_copy);
     va_end(args_copy);
@@ -1657,14 +1668,15 @@ bool kls_contains_pointer(const Koliseo *kls, const void *ptr)
  * @param align The alignment for data to push.
  * @param old_count The multiplicative quantity to scale data size of old allocation.
  * @param new_count The multiplicative quantity to scale data size of new allocation.
+ * @param error Buffer for error reporting.
  * @return A void pointer to the start of memory just pushed to the Koliseo, or NULL for errors.
  */
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_repush(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
-                 ptrdiff_t old_count, ptrdiff_t new_count)
+                 ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error)
 #else
 void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
-                     ptrdiff_t old_count, ptrdiff_t new_count, Koliseo_Loc loc)
+                     ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error, Koliseo_Loc loc)
 #endif // KOLISEO_HAS_LOCATE
 {
     if (!old) {
@@ -1806,9 +1818,11 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
 
 #ifndef KOLISEO_HAS_LOCATE
             KLS_Push_Result res = kls__advance(current, size, align, growth, &padding, __func__);
+            if (res.error != KLS_PUSH_OK && error) *error = res.error;
             void* p = kls__handle_push_result(current, res, size, align, growth, padding, __func__);
 #else
             KLS_Push_Result res = kls__advance_dbg(current, size, align, growth, &padding, __func__, loc);
+            if (res.error != KLS_PUSH_OK && error) *error = res.error;
             void* p = kls__handle_push_result_dbg(current, res, size, align, growth, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
             if (!p) return NULL;
@@ -1841,7 +1855,8 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
         } else {
             // Can't fit without growing.
             if (current->conf.growable) {
-                new_ptr = kls_push_zero_ext(kls, size, align, new_count);
+                KLS_Push_Error error = 0;
+                new_ptr = kls_push_zero_ext(kls, size, align, new_count, &error);
                 if (!new_ptr) {
                     return NULL;
                 }
@@ -1854,7 +1869,8 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
 #ifdef KLS_DEBUG_CORE
         kls_log(current, "KLS", "%s(): pushed new memory", __func__);
 #endif
-        new_ptr = kls_push_zero_ext(kls, size, align, new_count);
+        KLS_Push_Error error = 0;
+        new_ptr = kls_push_zero_ext(kls, size, align, new_count, &error);
         if (new_ptr && old_size > 0) {
             memcpy(new_ptr, old, old_size);
         }
@@ -1871,14 +1887,15 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
  * @param align The alignment for data to push.
  * @param old_count The multiplicative quantity to scale data size of old allocation.
  * @param new_count The multiplicative quantity to scale data size of new allocation.
+ * @param error Buffer for error reporting.
  * @return A void pointer to the start of memory just pushed to the Koliseo_Temp, or NULL for errors.
  */
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_temp_repush(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdiff_t align,
-                      ptrdiff_t old_count, ptrdiff_t new_count)
+                      ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error)
 #else
 void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdiff_t align,
-                          ptrdiff_t old_count, ptrdiff_t new_count, Koliseo_Loc loc)
+                          ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error, Koliseo_Loc loc)
 #endif // KOLISEO_HAS_LOCATE
 {
     if (!old) {
@@ -2015,9 +2032,11 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
         if (fits) {
 #ifndef KOLISEO_HAS_LOCATE
             KLS_Push_Result res = kls__temp_advance(t_kls, size, align, growth, &padding, __func__);
+            if (res.error != KLS_PUSH_OK && error) *error = res.error;
             void* p = kls__handle_push_result(current, res, size, align, growth, padding, __func__);
 #else
             KLS_Push_Result res = kls__temp_advance_dbg(t_kls, size, align, growth, &padding, __func__, loc);
+            if (res.error != KLS_PUSH_OK && error) *error = res.error;
             void* p = kls__handle_push_result_dbg(current, res, size, align, growth, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
             if (!p) return NULL;
@@ -2050,7 +2069,8 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
         } else {
             // Can't fit without growing.
             if (current->conf.growable) {
-                new_ptr = kls_temp_push_zero_ext(t_kls, size, align, new_count);
+                KLS_Push_Error error = 0;
+                new_ptr = kls_temp_push_zero_ext(t_kls, size, align, new_count, &error);
                 if (!new_ptr) {
                     return NULL;
                 }
@@ -2063,7 +2083,8 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
 #ifdef KLS_DEBUG_CORE
         kls_log(current, "KLS", "%s(): pushed new memory", __func__);
 #endif
-        new_ptr = kls_temp_push_zero_ext(t_kls, size, align, new_count);
+        KLS_Push_Error error = 0;
+        new_ptr = kls_temp_push_zero_ext(t_kls, size, align, new_count, &error);
         if (new_ptr && old_size > 0) {
             memcpy(new_ptr, old, old_size);
         }

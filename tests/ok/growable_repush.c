@@ -20,9 +20,10 @@ int main(void)
     values[0] = 42;
     values[1] = 84;
 
+    KLS_Push_Error error = 0;
     // Request more space than remains in the original arena
     int *grown = kls_repush(kls, values, sizeof(int),
-                            _Alignof(int), 2, 64);
+                            _Alignof(int), 2, 64, &error);
 
     assert(grown != NULL);
     assert(grown[0] == 42);
