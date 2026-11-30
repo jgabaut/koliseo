@@ -60,6 +60,20 @@ const char* kls_push_error_strings[KLS_PUSH_ERROR_TOTAL_ERRORS] = {
     [KLS_PUSH_OOM] = "Out of memory",
 };
 
+#if KLS_USE_DEFAULT_PUSH_ERRBUF
+KLS_THREAD_LOCAL KLS_Push_Error kls__default_errbuf;
+
+KLS_Push_Error kls_last_error(void)
+{
+    return kls__default_errbuf;
+}
+
+const char* kls_last_error_to_string(void)
+{
+    return kls_push_error_to_string(kls_last_error());
+}
+#endif // KLS_USE_DEFAULT_PUSH_ERRBUF
+
 /**
  * Returns the constant string representing a KLS_Push_Error.
  * @param e The KLS_Push_Error to match.
@@ -254,6 +268,11 @@ void kls_dbg_features(void)
 #else
     bool kls_locate = false;
 #endif
+#if KLS_USE_DEFAULT_PUSH_ERRBUF
+    bool kls_default_push_errbuf = true;
+#else
+    bool kls_default_push_errbuf = false;
+#endif
 #ifdef KLS_DEBUG_CORE
     bool kls_debug = true;
 #else
@@ -264,13 +283,14 @@ void kls_dbg_features(void)
 #else
     bool kls_exper = false;
 #endif
-    bool features[3] = {
+    bool features[4] = {
         [0] = kls_debug,
         [1] = kls_locate,
-        [2] = kls_exper,
+        [2] = kls_default_push_errbuf,
+        [3] = kls_exper,
     };
     int total_enabled = 0;
-    for (int i=0; i<3; i++) {
+    for (int i=0; i<4; i++) {
         if (features[i]) {
             total_enabled += 1;
         }
@@ -286,6 +306,10 @@ void kls_dbg_features(void)
         }
         if (kls_locate) {
             fprintf(stderr, "locate%s", (total_enabled > 1 ? ", " : ""));
+            total_enabled -= 1;
+        }
+        if (kls_default_push_errbuf) {
+            fprintf(stderr, "default_push_errbuf%s", (total_enabled > 1 ? ", " : ""));
             total_enabled -= 1;
         }
         if (kls_exper) {

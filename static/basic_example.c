@@ -21,6 +21,10 @@ int main(void)
     Example *e = KLS_PUSH(kls, Example);
     if (!e) {
         fprintf(stderr, "Failed Example allocation\n");
+#if KLS_USE_DEFAULT_ERRBUF
+        fprintf(stderr, "Error was: %s\n",
+            kls_last_error_to_string());
+#endif // KLS_USE_DEFAULT_ERRBUF
         kls_free(kls);
         return 1;
     }
@@ -30,7 +34,8 @@ int main(void)
     KLS_Push_Error err = 0;
     Example* e_diag = KLS_PUSH_WITH_ERR(kls, Example, &err);
     if (!e_diag) {
-        fprintf(stderr, "Failed Example allocation: %s\n", kls_push_error_to_string(err));
+        fprintf(stderr, "Failed Example allocation: %s\n",
+            kls_push_error_to_string(err));
         kls_free(kls);
         return 1;
     }

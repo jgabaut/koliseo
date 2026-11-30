@@ -11,6 +11,7 @@
   + [Building](#building)
   + [Extra features](#extra_features)
     + [Debug](#extra_debug)
+    + [Thread-local push error buffer](#extra_push_errbuf)
     + [Locate](#extra_locate)
     + [Gulp](#extra_gulp)
     + [Region](#extra_region)
@@ -55,6 +56,7 @@ typedef struct Example {
     int val;
 } Example;
 
+#define KOLISEO_HAS_DEFAULT_PUSH_ERRBUF
 #include "../src/koliseo.h"
 
 int main(void)
@@ -70,6 +72,10 @@ int main(void)
     Example* e = KLS_PUSH(kls, Example);
     if (!e) {
         fprintf(stderr, "Failed Example allocation\n");
+#if KLS_USE_DEFAULT_ERRBUF
+        fprintf(stderr, "Error was: %s\n",
+            kls_last_error_to_string());
+#endif // KLS_USE_DEFAULT_ERRBUF
         kls_free(kls);
         return 1;
     }
@@ -79,7 +85,8 @@ int main(void)
     KLS_Push_Error err = 0;
     Example* e_diag = KLS_PUSH_WITH_ERR(kls, Example, &err);
     if (!e_diag) {
-        fprintf(stderr, "Failed Example allocation: %s\n", kls_push_error_to_string(err));
+        fprintf(stderr, "Failed Example allocation: %s\n",
+            kls_push_error_to_string(err));
         kls_free(kls);
         return 1;
     }
@@ -151,6 +158,7 @@ int main(void)
   - Run `./configure --enable-debug` to setup the `Makefile` appropriately and build with `-DKLS_DEBUG_CORE` flag.
     - By default, enabling debug this way also adds `-DKLS_SETCONF_DEBUG` to the demo build. This preproc guard lets you really debug kls initialisation, by printing logs from inside `kls_set_conf()`.
   - Run `./configure --enable-locate` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_LOCATE` flag.
+  - Run `./configure --enable-push-errbuf` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_DEFAULT_PUSH_ERRBUF` flag.
   - Run `./configure --enable-region` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_REGION` flag. :construction: (After 0.5, this is no longer relevant) :construction:
   - Run `./configure --enable-gulp` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_GULP` flag. :construction: (After 0.5, this is no longer relevant) :construction:
   - Run `./configure --enable-exper` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_EXPER` flag.
@@ -172,6 +180,11 @@ int main(void)
 ### Core debug <a name = "extra_debug"></a>
 
   Extra debug for core calls, may be too verbose for some applications.
+
+### Thread-local push error buffer <a name = "extra_push_errbuf"></a>
+
+  Thread-local buffer for last push error (`errno`-like)
+  On builds missing support for `thread_local`, `KLS_HAS_DEFAULT_PUSH_ERRBUF` is defined as `0`
 
 ### Locate <a name = "extra_locate"></a>
 
@@ -239,6 +252,7 @@ int main(void)
   - Region: `KOLISEO_HAS_REGION` :construction: (After 0.5, this macro is no longer used) :construction:
   - Debug: `KLS_DEBUG_CORE`
   - Locate: `KOLISEO_HAS_LOCATE`
+  - Thread-local push error buffer: `KOLISEO_HAS_DEFAULT_PUSH_ERRBUF`
   - Gulp: `KOLISEO_HAS_GULP` :construction: (After 0.5, this macro is no longer used) :construction:
   - Experimental: `KOLISEO_HAS_EXPER`
 

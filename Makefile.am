@@ -36,6 +36,10 @@ if LOCATE_BUILD
 AM_CFLAGS += -DKOLISEO_HAS_LOCATE
 endif
 
+if PUSH_ERRBUF_BUILD
+AM_CFLAGS += -DKOLISEO_HAS_DEFAULT_PUSH_ERRBUF
+endif
+
 if DEBUG_BUILD
 AM_LDFLAGS += -ggdb -O0
 AM_CFLAGS += -DKLS_DEBUG_CORE -DKLS_SETCONF_DEBUG -DKOLISEO_HAS_REGION
@@ -278,7 +282,7 @@ anviltest: tests
 
 basic_example:
 	@echo -en "Building basic_example"
-	$(CCOMP) -Isrc/ src/koliseo.c static/basic_example.c -o static/basic_example
+	$(CCOMP) -Isrc/ src/koliseo.c static/basic_example.c -o static/basic_example -DKOLISEO_HAS_DEFAULT_PUSH_ERRBUF
 	@echo -e "\n\033[1;32mDone.\e[0m"
 
 region_example:

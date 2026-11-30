@@ -15,7 +15,9 @@
 - Refactor push/repush function API to take a pointer to `KLS_Push_Error`
   - `NULL` can be passed in when not interested in getting the specific error
   - Failures still return `NULL` indipendently of the availability of error buffer
-  - Existing macros pass in `NULL`, softening the refactor requirements
+  - Existing macros pass in `KLS_DEFAULT_PUSH_ERRBUF`, softening the refactor requirements
+    - When user does not define `KLS_DEFAULT_BUFFER`, it will be `NULL` on builds that can't detect support for `thread_local`
+    - `KLS_USE_DEFAULT_PUSH_ERRBUF` will be defined as `1` when `thread_local` support is detected
   - New macros `_WITH_ERR`, expecting an error buffer
 - Do not go to `exit()` in:
   - `KLS_OOM_default_handler__`
@@ -23,6 +25,8 @@
   - `KLS_ZEROCOUNT_default_handler__`
   - All occurrences in lib code
 - `kls_temp_push_zero_ext` now invokes error handlers, consistent with `kls_temp_repush`
+- All hooks now return `bool`
+- When a hook is registered, hook failure now causes the calling function to fail (`NULL` return, for now) unless `conf.ignore_hook_failures` is set
 - Drop `KLS_Stats.worst_pushcall_time`
 - Drop `Koliseo.hooks_len`
 - Drop `_POSIX_C_SOURCE` definition
@@ -31,8 +35,6 @@
 - Use `$(libdir)` and `$(includedir)` for `install`
 - `KLS_Conf` fields are now `bool` where convenient
 - `kls_clear`, `kls_free` and `kls_temp_end` now return `bool`
-- All hooks now return `bool`
-- When a hook is registered, hook failure now causes the calling function to fail (`NULL` return, for now) unless `conf.ignore_hook_failures` is set
 
 ## [0.6.6] - 2026-11-22
 

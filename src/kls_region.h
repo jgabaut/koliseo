@@ -196,55 +196,55 @@ typedef struct KLS_Autoregion_Extension_Data {
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_push_zero_named(Koliseo * kls, ptrdiff_t size, ptrdiff_t align,
-                          ptrdiff_t count, char *name, char *desc);
+                          ptrdiff_t count, char *name, char *desc, KLS_Push_Error *error);
 #else
 void *kls_push_zero_named_dbg(Koliseo * kls, ptrdiff_t size, ptrdiff_t align,
-                              ptrdiff_t count, char *name, char *desc, Koliseo_Loc loc);
-#define kls_push_zero_named(kls, size, align, count, name, desc) kls_push_zero_named_dbg((kls), (size), (align), (count), (name), (desc), KLS_HERE)
+                              ptrdiff_t count, char *name, char *desc, KLS_Push_Error *error, Koliseo_Loc loc);
+#define kls_push_zero_named(kls, size, align, count, name, desc, errbuf) kls_push_zero_named_dbg((kls), (size), (align), (count), (name), (desc), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_push_zero_typed(Koliseo * kls, ptrdiff_t size, ptrdiff_t align,
-                          ptrdiff_t count, int type, char *name, char *desc);
+                          ptrdiff_t count, int type, char *name, char *desc, KLS_Push_Error *error);
 #else
 void *kls_push_zero_typed_dbg(Koliseo * kls, ptrdiff_t size, ptrdiff_t align,
-                              ptrdiff_t count, int type, char *name, char *desc, Koliseo_Loc loc);
-#define kls_push_zero_typed(kls, size, align, count, type, name, desc) kls_push_zero_typed_dbg((kls), (size), (align), (count), (type), (name), (desc), KLS_HERE)
+                              ptrdiff_t count, int type, char *name, char *desc, KLS_Push_Error *error, Koliseo_Loc loc);
+#define kls_push_zero_typed(kls, size, align, count, type, name, desc, errbuf) kls_push_zero_typed_dbg((kls), (size), (align), (count), (type), (name), (desc), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_temp_push_zero_named(Koliseo_Temp * t_kls, ptrdiff_t size,
                                ptrdiff_t align, ptrdiff_t count, char *name,
-                               char *desc);
+                               char *desc, KLS_Push_Error *error);
 #else
 void *kls_temp_push_zero_named_dbg(Koliseo_Temp * t_kls, ptrdiff_t size,
                                    ptrdiff_t align, ptrdiff_t count, char *name,
-                                   char *desc, Koliseo_Loc loc);
-#define kls_temp_push_zero_named(t_kls, size, align, count, name, desc) kls_temp_push_zero_named_dbg((t_kls), (size), (align), (count), (name), (desc), KLS_HERE)
+                                   char *desc, KLS_Push_Error *error, Koliseo_Loc loc);
+#define kls_temp_push_zero_named(t_kls, size, align, count, name, desc, errbuf) kls_temp_push_zero_named_dbg((t_kls), (size), (align), (count), (name), (desc), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_temp_push_zero_typed(Koliseo_Temp * t_kls, ptrdiff_t size,
                                ptrdiff_t align, ptrdiff_t count, int type,
-                               char *name, char *desc);
+                               char *name, char *desc, KLS_Push_Error *error);
 #else
 void *kls_temp_push_zero_typed_dbg(Koliseo_Temp * t_kls, ptrdiff_t size,
                                    ptrdiff_t align, ptrdiff_t count, int type,
-                                   char *name, char *desc, Koliseo_Loc loc);
-#define kls_temp_push_zero_typed(t_kls, size, align, count, type, name, desc) kls_temp_push_zero_typed_dbg((t_kls), (size), (align), (count), (type), (name), (desc), KLS_HERE)
+                                   char *name, char *desc, KLS_Push_Error *error, Koliseo_Loc loc);
+#define kls_temp_push_zero_typed(t_kls, size, align, count, type, name, desc, errbuf) kls_temp_push_zero_typed_dbg((t_kls), (size), (align), (count), (type), (name), (desc), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #undef KLS_PUSH_ARR_NAMED_WITH_ERR
-#define KLS_PUSH_ARR_NAMED_WITH_ERR(kls, type, count, name, desc, errbuf) (type*)kls_push_zero_named((kls), sizeof(type), KLS_ALIGNOF(type), (count), (name), (desc))
+#define KLS_PUSH_ARR_NAMED_WITH_ERR(kls, type, count, name, desc, errbuf) (type*)kls_push_zero_named((kls), sizeof(type), KLS_ALIGNOF(type), (count), (name), (desc), (errbuf))
 
 #undef KLS_PUSH_ARR_TYPED_WITH_ERR
-#define KLS_PUSH_ARR_TYPED_WITH_ERR(kls, type, count, region_type, name, desc, errbuf) (type*)kls_push_zero_typed((kls), sizeof(type), KLS_ALIGNOF(type), (count), (region_type), (name), (desc))
+#define KLS_PUSH_ARR_TYPED_WITH_ERR(kls, type, count, region_type, name, desc, errbuf) (type*)kls_push_zero_typed((kls), sizeof(type), KLS_ALIGNOF(type), (count), (region_type), (name), (desc), (errbuf))
 
 #undef KLS_PUSH_ARR_T_NAMED_WITH_ERR
-#define KLS_PUSH_ARR_T_NAMED_WITH_ERR(kls_temp, type, count, name, desc, errbuf) (type*)kls_temp_push_zero_named((kls_temp), sizeof(type), KLS_ALIGNOF(type), (count), (name), (desc))
+#define KLS_PUSH_ARR_T_NAMED_WITH_ERR(kls_temp, type, count, name, desc, errbuf) (type*)kls_temp_push_zero_named((kls_temp), sizeof(type), KLS_ALIGNOF(type), (count), (name), (desc), (errbuf))
 
 #undef KLS_PUSH_ARR_T_TYPED_WITH_ERR
-#define KLS_PUSH_ARR_T_TYPED_WITH_ERR(kls_temp, type, count, region_type, name, desc, errbuf) (type*)kls_temp_push_zero_typed((kls_temp), sizeof(type), KLS_ALIGNOF(type), (count), (region_type), (name), (desc))
+#define KLS_PUSH_ARR_T_TYPED_WITH_ERR(kls_temp, type, count, region_type, name, desc, errbuf) (type*)kls_temp_push_zero_typed((kls_temp), sizeof(type), KLS_ALIGNOF(type), (count), (region_type), (name), (desc), (errbuf))
 
 KLS_Region_List kls_rl_emptyList(void);
 #define KLS_RL_GETLIST() kls_rl_emptyList()

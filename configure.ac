@@ -23,12 +23,17 @@ AC_ARG_ENABLE([locate],
   [AS_HELP_STRING([--enable-locate], [Enable location signatures])],
   [enable_locate=$enableval],
   [enable_locate=no])
+AC_ARG_ENABLE([push_errbuf],
+  [AS_HELP_STRING([--enable-push-errbuf], [Enable automatic thread-local push errbuf])],
+  [enable_push_errbuf=$enableval],
+  [enable_push_errbuf=no])
 AC_ARG_ENABLE([exper],
   [AS_HELP_STRING([--enable-exper], [Enable experimental features])],
   [enable_exper=$enableval],
   [enable_exper=no])
 AM_CONDITIONAL([DEBUG_BUILD], [test "$enable_debug" = "yes"])
 AM_CONDITIONAL([LOCATE_BUILD], [(test "$enable_locate" = "yes") || (test "$enable_all" = "yes")])
+AM_CONDITIONAL([PUSH_ERRBUF_BUILD], [(test "$enable_push_errbuf" = "yes") || (test "$enable_all" = "yes")])
 AM_CONDITIONAL([EXPER_BUILD], [test "$enable_exper" = "yes"])
 
 # Define the include and library paths based on the host system
