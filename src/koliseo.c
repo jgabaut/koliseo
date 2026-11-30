@@ -1879,8 +1879,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
         } else {
             // Can't fit without growing.
             if (current->conf.growable) {
-                KLS_Push_Error error = 0;
-                new_ptr = kls_push_zero_ext(kls, size, align, new_count, &error);
+                new_ptr = kls_push_zero_ext(kls, size, align, new_count, error);
                 if (!new_ptr) {
                     return NULL;
                 }
@@ -1893,8 +1892,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
 #ifdef KLS_DEBUG_CORE
         kls_log(current, "KLS", "%s(): pushed new memory", __func__);
 #endif
-        KLS_Push_Error error = 0;
-        new_ptr = kls_push_zero_ext(kls, size, align, new_count, &error);
+        new_ptr = kls_push_zero_ext(kls, size, align, new_count, error);
         if (new_ptr && old_size > 0) {
             memcpy(new_ptr, old, old_size);
         }
@@ -2093,8 +2091,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
         } else {
             // Can't fit without growing.
             if (current->conf.growable) {
-                KLS_Push_Error error = 0;
-                new_ptr = kls_temp_push_zero_ext(t_kls, size, align, new_count, &error);
+                new_ptr = kls_temp_push_zero_ext(t_kls, size, align, new_count, error);
                 if (!new_ptr) {
                     return NULL;
                 }
@@ -2107,8 +2104,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
 #ifdef KLS_DEBUG_CORE
         kls_log(current, "KLS", "%s(): pushed new memory", __func__);
 #endif
-        KLS_Push_Error error = 0;
-        new_ptr = kls_temp_push_zero_ext(t_kls, size, align, new_count, &error);
+        new_ptr = kls_temp_push_zero_ext(t_kls, size, align, new_count, error);
         if (new_ptr && old_size > 0) {
             memcpy(new_ptr, old, old_size);
         }
