@@ -47,6 +47,30 @@ KLS_Stats KLS_STATS_DEFAULT = {
     .tot_logcalls = 0,
 };
 
+const char* kls_push_error_strings[KLS_PUSH_ERROR_TOTAL_ERRORS] = {
+    [KLS_PUSH_OK] = "Success",
+    [KLS_PUSH_NULL] = "Koliseo was NULL",
+    [KLS_PUSH_SIZE_LT1] = "Size <1",
+    [KLS_PUSH_ALIGN_LT1] = "Align <1",
+    [KLS_PUSH_ALIGN_NOT_POW2] = "Align not power of 2",
+    [KLS_PUSH_NEGATIVE_COUNT] = "Negative count",
+    [KLS_PUSH_ZEROCOUNT] = "Zero count",
+    [KLS_PUSH_WITH_TEMP_ACTIVE] = "Push with active temp session",
+    [KLS_PUSH_PTRDIFF_MAX] = "PTRDIFF_MAX violation",
+    [KLS_PUSH_OOM] = "Out of memory",
+};
+
+/**
+ * Returns the constant string representing a KLS_Push_Error.
+ * @param e The KLS_Push_Error to match.
+ * @return Corresponding string from kls_push_error_strings.
+ */
+const char* kls_push_error_to_string(KLS_Push_Error e)
+{
+    assert(e >= 0 && e < KLS_PUSH_ERROR_TOTAL_ERRORS);
+    return kls_push_error_strings[e];
+}
+
 static bool kls_set_conf(Koliseo * kls, KLS_Conf conf);	//Declare function used internally by kls_new() and kls_new_conf()
 
 /**

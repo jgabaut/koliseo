@@ -370,7 +370,15 @@ typedef enum KLS_Push_Error {
     KLS_PUSH_WITH_TEMP_ACTIVE,
     KLS_PUSH_PTRDIFF_MAX,
     KLS_PUSH_OOM,
+    KLS_PUSH_ERROR_TOTAL_ERRORS
 } KLS_Push_Error;
+
+/**
+ * Error strings for KLS_Push_Error.
+ */
+extern const char* kls_push_error_strings[KLS_PUSH_ERROR_TOTAL_ERRORS];
+
+const char* kls_push_error_to_string(KLS_Push_Error e);
 
 /**
  * Defines the result for kls__advance() and kls__temp_advance().
