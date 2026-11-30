@@ -24,6 +24,8 @@
 #define KLS_ALIGNOF _Alignof
 #elif defined(__GNUC__) || defined(__clang__)
 #define KLS_ALIGNOF __alignof__
+#elif defined(_MSC_VER)
+#define KLS_ALIGNOF __alignof
 #else
 #define KLS_ALIGNOF(type) offsetof(struct { char c; type t; }, t)
 #endif // __STDC_VERSION__ && __STDC_VERSION__ >= 201112L //We need C11

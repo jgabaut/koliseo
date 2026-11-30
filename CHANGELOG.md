@@ -25,6 +25,7 @@
   - `KLS_ZEROCOUNT_default_handler__`
   - All occurrences in lib code
 - `kls_temp_push_zero_ext` now invokes error handlers, consistent with `kls_temp_repush`
+- `KLS_ALIGNOF` is `__alignof` when on `MSVC`
 - All hooks now return `bool`
 - When a hook is registered, hook failure now causes the calling function to fail (`NULL` return, for now) unless `conf.ignore_hook_failures` is set
 - Drop `KLS_Stats.worst_pushcall_time`
