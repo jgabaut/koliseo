@@ -25,6 +25,16 @@ int main(void)
         return 1;
     }
     e->val = 42;
+    
+    //Optional error buffer
+    KLS_Push_Error err = 0;
+    Example* e_diag = KLS_PUSH_WITH_ERR(kls, Example, &err);
+    if (!e_diag) {
+        fprintf(stderr, "Failed Example allocation: %s\n", kls_push_error_to_string(err));
+        kls_free(kls);
+        return 1;
+    }
+    e_diag->val = 1337;
 
     //Show contents to stdout
     print_dbg_kls(kls);

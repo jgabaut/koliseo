@@ -8,6 +8,7 @@
 - Add `ignore_hook_failures` to `KLS_Conf`
 - Add `kls_get_size()`, `kls_has_temp()`
 - Add `kls_push_error_to_string()`
+- Add `_WITH_ERR` macros, expecting `*KLS_Push_Error` for error reporting
 
 ### Changed
 
@@ -15,7 +16,7 @@
   - `NULL` can be passed in when not interested in getting the specific error
   - Failures still return `NULL` indipendently of the availability of error buffer
   - Existing macros pass in `NULL`, softening the refactor requirements
-    - A future version may allow the ability to pass an error buffer to macros
+  - New macros `_WITH_ERR`, expecting an error buffer
 - Do not go to `exit()` in:
   - `KLS_OOM_default_handler__`
   - `KLS_PTRDIFF_MAX_default_handler__`

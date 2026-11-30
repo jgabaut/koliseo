@@ -527,81 +527,107 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
 #define kls_temp_repush(t_kls, old, size, align, old_count, new_count, errbuf) kls_temp_repush_dbg((t_kls), (old), (size), (align), (old_count), (new_count), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
+#define KLS_PUSH_ARR_WITH_ERR(kls, type, count, errbuf) (type*)kls_push_zero_ext((kls), sizeof(type), KLS_ALIGNOF(type), (count), (errbuf))
+
 /**
  * Macro used to request memory for an array of type values from a Koliseo.
  */
-#define KLS_PUSH_ARR(kls, type, count) (type*)kls_push_zero_ext((kls), sizeof(type), KLS_ALIGNOF(type), (count), NULL)
+#define KLS_PUSH_ARR(kls, type, count) KLS_PUSH_ARR_WITH_ERR((kls), type, (count), NULL)
 
 /**
  * Macro used to format a cstring into a Koliseo.
  */
 #define KLS_SPRINTF(kls, fmt, ...) kls_sprintf((kls), (fmt), __VA_ARGS__)
 
+#define KLS_PUSH_STR_WITH_ERR(kls, cstr, errbuf) KLS_PUSH_ARR_WITH_ERR((kls), char, strlen((cstr))+1, (errbuf))
+
 /**
  * Macro to request memory for a C string from a Koliseo.
  * Notably, you still need to memcpy() the wanted data to the returned pointer.
  * @see KLS_STRDUP()
  */
-#define KLS_PUSH_STR(kls, cstr) KLS_PUSH_ARR((kls), char, strlen((cstr))+1)
+#define KLS_PUSH_STR(kls, cstr) KLS_PUSH_STR_WITH_ERR((kls), (cstr), NULL)
+
+#define KLS_REPUSH_WITH_ERR(kls, old, type, old_count, new_count, errbuf) (type*)kls_repush((kls), (old), sizeof(type), KLS_ALIGNOF(type), (old_count), (new_count), (errbuf))
 
 /**
  * Macro used to repush memory for dinamic arrays from a Koliseo.
  */
-#define KLS_REPUSH(kls, old, type, old_count, new_count) (type*)kls_repush((kls), (old), sizeof(type), KLS_ALIGNOF(type), (old_count), (new_count), NULL)
+#define KLS_REPUSH(kls, old, type, old_count, new_count) KLS_REPUSH_WITH_ERR((kls), (old), type, (old_count), (new_count), NULL)
+
+#define KLS_REPUSH_T_WITH_ERR(t_kls, old, type, old_count, new_count, errbuf) (type*)kls_temp_repush((t_kls), (old), sizeof(type), KLS_ALIGNOF(type), (old_count), (new_count), (errbuf))
 
 /**
  * Macro used to repush memory for dinamic arrays from a Koliseo_Temp.
  */
-#define KLS_REPUSH_T(t_kls, old, type, old_count, new_count) (type*)kls_temp_repush((t_kls), (old), sizeof(type), KLS_ALIGNOF(type), (old_count), (new_count), NULL)
+#define KLS_REPUSH_T(t_kls, old, type, old_count, new_count) KLS_REPUSH_T_WITH_ERR((t_kls), (old), type, (old_count), (new_count), NULL)
+
+#define KLS_PUSH_ARR_NAMED_WITH_ERR(kls, type, count, name, desc, errbuf) KLS_PUSH_ARR_WITH_ERR((kls),type,(count), (errbuf))
 
 /**
  * Macro used to request memory for an array of type values from a Koliseo, and assign a name and a description to the region item.
  */
-#define KLS_PUSH_ARR_NAMED(kls, type, count, name, desc) KLS_PUSH_ARR((kls),type,(count))
+#define KLS_PUSH_ARR_NAMED(kls, type, count, name, desc) KLS_PUSH_ARR_NAMED_WITH_ERR((kls),type,(count), (name), (desc), NULL)
+
+#define KLS_PUSH_STR_NAMED_WITH_ERR(kls, cstr, name, desc, errbuf) KLS_PUSH_ARR_NAMED_WITH_ERR((kls), char, strlen((cstr))+1, (name), (desc), (errbuf))
 
 /**
  * Macro to request memory for a C string from a Koliseo, and assign a name and a description to the region item.
  * Notably, you still need to memcpy() the wanted data to the returned pointer.
  */
-#define KLS_PUSH_STR_NAMED(kls, cstr, name, desc) KLS_PUSH_ARR_NAMED((kls), char, strlen((cstr))+1, (name), (desc))
+#define KLS_PUSH_STR_NAMED(kls, cstr, name, desc) KLS_PUSH_STR_NAMED_WITH_ERR((kls), (cstr), (name), (desc), NULL)
+
+#define KLS_PUSH_ARR_TYPED_WITH_ERR(kls, type, count, region_type, name, desc, errbuf) KLS_PUSH_ARR_WITH_ERR((kls),type,(count),(errbuf))
 
 /**
  * Macro used to request memory for an array of type values from a Koliseo, and assign a type, a name and a description to the region item.
  */
-#define KLS_PUSH_ARR_TYPED(kls, type, count, region_type, name, desc) KLS_PUSH_ARR((kls),type,(count))
+#define KLS_PUSH_ARR_TYPED(kls, type, count, region_type, name, desc) KLS_PUSH_ARR_TYPED_WITH_ERR((kls),type,(count), (region_type), (name), (desc), NULL)
+
+#define KLS_PUSH_STR_TYPED_WITH_ERR(kls, cstr, region_type, name, desc, errbuf) KLS_PUSH_ARR_TYPED_WITH_ERR((kls), char, strlen((cstr))+1, (region_type), (name), (desc), (errbuf))
 
 /**
  * Macro to request memory for a C string from a Koliseo, and assign a type, a name and a description to the region item.
  * Notably, you still need to memcpy() the wanted data to the returned pointer.
  */
-#define KLS_PUSH_STR_TYPED(kls, cstr, region_type, name, desc) KLS_PUSH_ARR_TYPED((kls), char, strlen((cstr))+1, (region_type), (name), (desc))
+#define KLS_PUSH_STR_TYPED(kls, cstr, region_type, name, desc) KLS_PUSH_STR_TYPED_WITH_ERR((kls), (cstr), (region_type), (name), (desc), NULL)
+
+#define KLS_PUSH_WITH_ERR(kls, type, errbuf) KLS_PUSH_ARR_WITH_ERR((kls), type, 1, (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo.
  */
-#define KLS_PUSH(kls, type) KLS_PUSH_ARR((kls), type, 1)
+#define KLS_PUSH(kls, type) KLS_PUSH_WITH_ERR((kls), type, NULL)
+
+#define KLS_PUSH_NAMED_WITH_ERR(kls, type, name, desc, errbuf) KLS_PUSH_ARR_NAMED_WITH_ERR((kls), type, 1, (name), (desc), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo, and assign a name and a description to the region item.
  */
-#define KLS_PUSH_NAMED(kls, type, name, desc) KLS_PUSH_ARR_NAMED((kls), type, 1, (name), (desc))
+#define KLS_PUSH_NAMED(kls, type, name, desc) KLS_PUSH_NAMED_WITH_ERR((kls), type, (name), (desc), NULL)
+
+#define KLS_PUSH_EX_WITH_ERR(kls, type, name, errbuf) KLS_PUSH_NAMED_WITH_ERR((kls), type, (name), STRINGIFY(type), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo, and assign a name to the region item.
  * The description field is automatically filled with the stringized passed type.
  */
-#define KLS_PUSH_EX(kls, type, name) KLS_PUSH_NAMED((kls), type, (name), STRINGIFY(type))
+#define KLS_PUSH_EX(kls, type, name) KLS_PUSH_EX_WITH_ERR((kls), type, (name), NULL)
+
+#define KLS_PUSH_TYPED_WITH_ERR(kls, type, region_type, name, desc, errbuf) KLS_PUSH_ARR_TYPED_WITH_ERR((kls), type, 1, (region_type), (name), (desc), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo, and assign a a type, a name and a description to the region item.
  */
-#define KLS_PUSH_TYPED(kls, type, region_type, name, desc) KLS_PUSH_ARR_TYPED((kls), type, 1, (region_type), (name), (desc))
+#define KLS_PUSH_TYPED(kls, type, region_type, name, desc) KLS_PUSH_TYPED_WITH_ERR((kls), type, (region_type), (name), (desc), NULL)
+
+#define KLS_PUSH_TYPED_EX_WITH_ERR(kls, type, region_type, name, errbuf) KLS_PUSH_TYPED_WITH_ERR((kls), type, (region_type), (name), STRINGIFY(type), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo, and assign a type and a name to the region item.
  * The description field is automatically filled with the stringized passed type.
  */
-#define KLS_PUSH_TYPED_EX(kls, type, region_type, name) KLS_PUSH_TYPED((kls), type, (region_type), (name), STRINGIFY(type))
+#define KLS_PUSH_TYPED_EX(kls, type, region_type, name) KLS_PUSH_TYPED_EX_WITH_ERR((kls), type, (region_type), (name), NULL)
 
 bool kls_clear(Koliseo * kls);
 bool kls_free(Koliseo * kls);
@@ -644,71 +670,93 @@ char* kls_temp_sprintf_dbg(Koliseo_Temp* kls_t, Koliseo_Loc loc, const char* fmt
 void print_temp_kls_2file(FILE * fp, const Koliseo_Temp * t_kls);
 void print_dbg_temp_kls(const Koliseo_Temp * t_kls);
 
+#define KLS_PUSH_ARR_T_WITH_ERR(kls_temp, type, count, errbuf) (type*)kls_temp_push_zero_ext((kls_temp), sizeof(type), KLS_ALIGNOF(type), (count), (errbuf))
+
 /**
  * Macro used to request memory for an array of type values from a Koliseo_Temp.
  */
-#define KLS_PUSH_ARR_T(kls_temp, type, count) (type*)kls_temp_push_zero_ext((kls_temp), sizeof(type), KLS_ALIGNOF(type), (count), NULL)
+#define KLS_PUSH_ARR_T(kls_temp, type, count) KLS_PUSH_ARR_T_WITH_ERR((kls_temp), type, (count), NULL)
 
 /**
  * Macro used to format a cstring into a Koliseo_Temp.
  */
 #define KLS_SPRINTF_T(kls_temp, fmt, ...) kls_temp_sprintf((kls_temp), (fmt), __VA_ARGS__)
 
+#define KLS_PUSH_STR_T_WITH_ERR(kls_temp, cstr, errbuf) KLS_PUSH_ARR_T_WITH_ERR((kls_temp), char, strlen((cstr))+1, (errbuf))
+
 /**
  * Macro to request memory for a C string from a Koliseo_Temp.
  * Notably, you still need to memcpy() the wanted data to the returned pointer.
  * @see KLS_STRDUP_T()
  */
-#define KLS_PUSH_STR_T(kls_temp, cstr) KLS_PUSH_ARR_T((kls_temp), char, strlen((cstr))+1)
+#define KLS_PUSH_STR_T(kls_temp, cstr) KLS_PUSH_STR_T_WITH_ERR((kls_temp), (cstr), NULL)
+
+#define KLS_PUSH_ARR_T_NAMED_WITH_ERR(kls_temp, type, count, name, desc, errbuf) KLS_PUSH_ARR_T_WITH_ERR((kls_temp),type,(count),(errbuf))
 
 /**
  * Macro used to request memory for an array of type values from a Koliseo_Temp, and assign a name and a description to the region item.
  */
-#define KLS_PUSH_ARR_T_NAMED(kls_temp, type, count, name, desc) KLS_PUSH_ARR_T((kls_temp),type,(count))
+#define KLS_PUSH_ARR_T_NAMED(kls_temp, type, count, name, desc) KLS_PUSH_ARR_T_NAMED((kls_temp),type,(count), (name), (desc), NULL)
+
+#define KLS_PUSH_STR_T_NAMED_WITH_ERR(kls_temp, cstr, name, desc, errbuf) KLS_PUSH_ARR_T_NAMED_WITH_ERR((kls_temp), char, strlen((cstr))+1, (name), (desc), (errbuf))
 
 /**
  * Macro to request memory for a C string from a Koliseo_Temp, and assign a name and a description to the region item.
  * Notably, you still need to memcpy() the wanted data to the returned pointer.
  */
-#define KLS_PUSH_STR_T_NAMED(kls_temp, cstr, name, desc) KLS_PUSH_ARR_T_NAMED((kls_temp), char, strlen((cstr))+1, (name), (desc))
+#define KLS_PUSH_STR_T_NAMED(kls_temp, cstr, name, desc) KLS_PUSH_STR_T_NAMED_WITH_ERR((kls_temp), (cstr), (name), (desc), NULL)
+
+#define KLS_PUSH_ARR_T_TYPED_WITH_ERR(kls_temp, type, count, region_type, name, desc, errbuf) KLS_PUSH_ARR_T_WITH_ERR((kls_temp),type,(count),(errbuf))
 
 /**
  * Macro used to request memory for an array of type values from a Koliseo_Temp, and assign a type, a name and a description to the region item.
  */
-#define KLS_PUSH_ARR_T_TYPED(kls_temp, type, count, region_type, name, desc) KLS_PUSH_ARR_T((kls_temp),type,(count))
+#define KLS_PUSH_ARR_T_TYPED(kls_temp, type, count, region_type, name, desc) KLS_PUSH_ARR_T_TYPED_WITH_ERR((kls_temp),type,(count), (region_type), (name), (desc), NULL)
+
+#define KLS_PUSH_STR_T_TYPED_WITH_ERR(kls_temp, cstr, region_type, name, desc, errbuf) KLS_PUSH_ARR_T_TYPED_WITH_ERR((kls_temp), char, strlen((cstr))+1, (region_type), (name), (desc), (errbuf))
 
 /**
  * Macro to request memory for a C string from a Koliseo_Temp, and assign a type, a name and a description to the region item.
  * Notably, you still need to memcpy() the wanted data to the returned pointer.
  */
-#define KLS_PUSH_STR_T_TYPED(kls_temp, cstr, region_type, name, desc) KLS_PUSH_ARR_T_TYPED((kls_temp), char, strlen((cstr))+1, (region_type), (name), (desc))
+#define KLS_PUSH_STR_T_TYPED(kls_temp, cstr, region_type, name, desc) KLS_PUSH_STR_T_TYPED_WITH_ERR((kls_temp), (cstr), (region_type), (name), (desc), NULL)
+
+#define KLS_PUSH_T_WITH_ERR(kls_temp, type, errbuf) KLS_PUSH_ARR_T_WITH_ERR((kls_temp), type, 1, (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo_Temp.
  */
-#define KLS_PUSH_T(kls_temp, type) KLS_PUSH_ARR_T((kls_temp), type, 1)
+#define KLS_PUSH_T(kls_temp, type) KLS_PUSH_T_WITH_ERR((kls_temp), type, NULL)
+
+#define KLS_PUSH_T_NAMED_WITH_ERR(kls_temp, type, name, desc, errbuf) KLS_PUSH_ARR_T_NAMED_WITH_ERR((kls_temp), type, 1, (name), (desc), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo_Temp, and assign a name and a description to the region item.
  */
-#define KLS_PUSH_T_NAMED(kls_temp, type, name, desc) KLS_PUSH_ARR_T_NAMED((kls_temp), type, 1, (name), (desc))
+#define KLS_PUSH_T_NAMED(kls_temp, type, name, desc) KLS_PUSH_T_NAMED_WITH_ERR((kls_temp), type, (name), (desc), NULL)
+
+#define KLS_PUSH_T_EX_WITH_ERR(kls_temp, type, name, errbuf) KLS_PUSH_T_NAMED_WITH_ERR((kls_temp), type, (name), STRINGIFY(type), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo_Temp, and assign a name to the region item.
  * The description field is automatically filled with the stringized passed type.
  */
-#define KLS_PUSH_T_EX(kls_temp, type, name) KLS_PUSH_T_NAMED((kls_temp), type, (name), STRINGIFY(type))
+#define KLS_PUSH_T_EX(kls_temp, type, name) KLS_PUSH_T_EX_WITH_ERR((kls_temp), type, (name), NULL)
+
+#define KLS_PUSH_T_TYPED_WITH_ERR(kls_temp, type, region_type, name, desc, errbuf) KLS_PUSH_ARR_T_TYPED_WITH_ERR((kls_temp), type, 1, (region_type), (name), (desc), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo_Temp, and assign a type, a name and a description to the region item.
  */
-#define KLS_PUSH_T_TYPED(kls_temp, type, region_type, name, desc) KLS_PUSH_ARR_T_TYPED((kls_temp), type, 1, (region_type), (name), (desc))
+#define KLS_PUSH_T_TYPED(kls_temp, type, region_type, name, desc) KLS_PUSH_T_TYPED_WITH_ERR((kls_temp), type, (region_type), (name), (desc), NULL)
+
+#define KLS_PUSH_T_TYPED_EX_WITH_ERR(kls_temp, type, region_type, name, errbuf) KLS_PUSH_T_TYPED_WITH_ERR((kls_temp), type, (region_type), (name), STRINFIGY(type), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo_Temp, and assign a type and a name to the region item.
  * The description field is automatically filled with the stringized passed type.
  */
-#define KLS_PUSH_T_TYPED_EX(kls_temp, type, region_type, name) KLS_PUSH_T_TYPED((kls_temp), type, (region_type), (name), STRINFIGY(type))
+#define KLS_PUSH_T_TYPED_EX(kls_temp, type, region_type, name) KLS_PUSH_T_TYPED_EX_WITH_ERR((kls_temp), type, (region_type), (name), NULL)
 
 #ifdef KOLISEO_HAS_EXPER
 
