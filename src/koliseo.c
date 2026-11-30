@@ -571,7 +571,7 @@ void kls_log(Koliseo *kls, const char *tag, const char *format, ...)
 /**
  * Takes a ptrdiff_t size and a function pointer to the allocation function.
  * Additional arguments are for extensions.
- * Allocates the backing memory for a Koliseo.
+ * Allocates the backing memory for a Koliseo, making it owner of that memory (must be freed with kls_free, which internally will call the passed free_func).
  * Sets the KLS_Conf field to KLS_DEFAULT_CONF.
  * Sets the fields with appropriate values if memory allocation was successful, goes to exit() otherwise.
  * @param size The size for Koliseo data field.
@@ -616,6 +616,7 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_fr
         kls->offset = sizeof(*kls);
         kls->prev_offset = kls->offset;
         kls->has_temp = false;
+        kls->owning = true;
         kls->t_kls = NULL;
         kls_set_conf(kls, KLS_DEFAULT_CONF);
         kls->stats = KLS_STATS_DEFAULT;
@@ -2338,12 +2339,14 @@ bool kls_free(Koliseo *kls)
                         (current->conf.log_fp == stdout ? "stdout" : "stderr"));
             }
         }
-        if (current->free_func == NULL) {
-            fprintf(stderr,
-                    "[ERROR]    %s(): free function was NULL.\n", __func__);
-            return false;
+        if (current->owning) {
+            if (current->free_func == NULL) {
+                fprintf(stderr,
+                        "[ERROR]    %s(): free function was NULL.\n", __func__);
+                return false;
+            }
+            current->free_func(current);
         }
-        current->free_func(current);
         current = next;
     }
     return true;

@@ -316,6 +316,7 @@ typedef struct Koliseo {
     ptrdiff_t offset;	  /**< Current position of memory pointer.*/
     ptrdiff_t prev_offset;     /**< Previous position of memory pointer.*/
     bool has_temp;     /**< When set, a Koliseo_Temp is currently active on this Koliseo.*/
+    bool owning;    /**< When set, this Koliseo owns the memory it points to and kls_free will run free_func on it.*/
     KLS_Conf conf; /**< Contains flags to change the Koliseo behaviour.*/
     KLS_Stats stats; /**< Contains stats for Koliseo performance analysis.*/
     struct Koliseo_Temp *t_kls;	    /**< Points to related active Kolieo_Temp, when has_temp == 1.*/
