@@ -59,9 +59,11 @@ typedef struct Example {
 #define KOLISEO_HAS_DEFAULT_PUSH_ERRBUF
 #include "../src/koliseo.h"
 
+static char my_buf[KLS_DEFAULT_SIZE]; // Used for a non-owning, non-growable Koliseo.
+
 int main(void)
 {
-    //Init the arena
+    //Init the arena. This uses KLS_DEFAULT_ALLOC_STRAT, making this Koliseo owning.
     Koliseo* kls = kls_new(KLS_DEFAULT_SIZE);
     if (!kls) {
         fprintf(stderr, "Failed Koliseo allocation\n");
@@ -97,6 +99,21 @@ int main(void)
 
     //Free the arena
     if (!kls_free(kls)) return 1;
+
+    //Init the non-owning arena.
+    Koliseo *non_owning_kls = kls_new_alloc(KLS_DEFAULT_SIZE, (KLS_Alloc_Strat) {
+        .mode = KLS_ALLOC_MODE_MEM,
+        .mem = my_buf,
+    });
+    if (!non_owning_kls) {
+        fprintf(stderr, "Failed Koliseo allocation\n");
+        return 1;
+    }
+
+    int* foo = KLS_PUSH(non_owning_kls, int);
+
+    //Free the arena (underlying memory is not owned and not freed)
+    if (!kls_free(non_owning_kls)) return 1;
     return 0;
 }
 ```

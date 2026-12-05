@@ -89,6 +89,23 @@ typedef struct Koliseo_Loc {
 typedef void*(kls_alloc_func)(size_t); /**< Used to select an allocation function for the arena's backing memory.*/
 typedef void(kls_free_func)(void*); /**< Used to select a free function for the arena's backing memory.*/
 
+typedef enum KLS_Alloc_Strat_Mode {
+    KLS_ALLOC_MODE_FUNC,
+    KLS_ALLOC_MODE_MEM,
+} KLS_Alloc_Strat_Mode;
+
+typedef struct KLS_Alloc_Func_Meta {
+    kls_alloc_func* alloc_func;
+    kls_free_func* free_func;
+    bool owning;
+} KLS_Alloc_Func_Meta;
+
+typedef struct KLS_Alloc_Strat {
+    KLS_Alloc_Strat_Mode mode;
+    KLS_Alloc_Func_Meta func;
+    void* mem;
+} KLS_Alloc_Strat;
+
 #define STRINGIFY_2(x) #x
 
 #define STRINGIFY(x) STRINGIFY_2(x)
@@ -243,7 +260,7 @@ typedef struct KLS_Conf {
     const char *log_filepath; /**< String representing the path to the Koliseo logfile.*/
     bool block_while_has_temp; /**< If set, make the Koliseo reject push calls while it has an open Koliseo_Temp.*/
     bool allow_zerocount_push; /**< If set, make the Koliseo accept push calls with a count of 0.*/
-    bool growable; /**< If set, make the Koliseo grow when a out of memory for a push call.*/
+    bool growable; /**< If set, make the Koliseo grow when a out of memory for a push call. Not compatible with a non-owning Koliseo.*/
     bool ignore_hook_failures; /**< If set, make the Koliseo ignore hook failures.*/
     KLS_Err_Handlers err_handlers; /**< Used to pass custom error handlers for push calls.*/
 } KLS_Conf;
@@ -318,13 +335,12 @@ typedef struct Koliseo {
     ptrdiff_t offset;	  /**< Current position of memory pointer.*/
     ptrdiff_t prev_offset;     /**< Previous position of memory pointer.*/
     bool has_temp;     /**< When set, a Koliseo_Temp is currently active on this Koliseo.*/
-    bool owning;    /**< When set, this Koliseo owns the memory it points to and kls_free will run free_func on it.*/
     KLS_Conf conf; /**< Contains flags to change the Koliseo behaviour.*/
     KLS_Stats stats; /**< Contains stats for Koliseo performance analysis.*/
     struct Koliseo_Temp *t_kls;	    /**< Points to related active Kolieo_Temp, when has_temp == 1.*/
     KLS_Hooks hooks;  /**< Contains handlers for extensions.*/
     void* extension_data; /**< Points to data for extensions.*/
-    kls_free_func* free_func; /**< Points to the free function for the arena's backing memory.*/
+    KLS_Alloc_Strat alloc_strat; /**< Contains metadata about the allocation strategy for the arena's backing memory.*/
     struct Koliseo* next; /**< Points to the next Koliseo when conf.growable == 1.*/
 } Koliseo;
 
@@ -431,17 +447,17 @@ ptrdiff_t kls_get_available(const Koliseo * kls);
 bool kls_has_temp(const Koliseo * kls);
 
 #ifndef KOLISEO_HAS_LOCATE
-Koliseo *kls_new_alloc_ext(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Hooks ext_handlers, void* user);
+Koliseo *kls_new_alloc_ext(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Hooks ext_handlers, void* user);
 #else
-Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Hooks ext_handlers, void* user, Koliseo_Loc loc);
-#define kls_new_alloc_ext(size, alloc_func, free_func, ext_handlers, user) kls_new_alloc_ext_dbg((size), (alloc_func), (free_func), (ext_handlers), (user), KLS_HERE)
+Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Hooks ext_handlers, void* user, Koliseo_Loc loc);
+#define kls_new_alloc_ext(size, alloc_strat, ext_handlers, user) kls_new_alloc_ext_dbg((size), (alloc_strat), (ext_handlers), (user), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KOLISEO_HAS_LOCATE
-Koliseo *kls_new_alloc(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func);
+Koliseo *kls_new_alloc(ptrdiff_t size, KLS_Alloc_Strat alloc_strat);
 #else
-Koliseo *kls_new_alloc_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, Koliseo_Loc loc);
-#define kls_new_alloc(size, alloc_func, free_func) kls_new_alloc_dbg((size), (alloc_func), (free_func), KLS_HERE)
+Koliseo *kls_new_alloc_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, Koliseo_Loc loc);
+#define kls_new_alloc(size, alloc_strat) kls_new_alloc_dbg((size), (alloc_strat), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #if defined(KLS_DEFAULT_ALLOCF) != defined(KLS_DEFAULT_FREEF)
@@ -456,24 +472,35 @@ Koliseo *kls_new_alloc_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_f
 #define KLS_DEFAULT_FREEF free /**< Defines the default free function.*/
 #endif
 
+#ifndef KLS_DEFAULT_ALLOC_STRAT
+#define KLS_DEFAULT_ALLOC_STRAT (KLS_Alloc_Strat) { \
+        .mode = KLS_ALLOC_MODE_FUNC, \
+        .func = (KLS_Alloc_Func_Meta) { \
+            .alloc_func = KLS_DEFAULT_ALLOCF, \
+            .free_func = KLS_DEFAULT_FREEF, \
+            .owning = true, \
+        } \
+    }
+#endif // KLS_DEFAULT_ALLOC_STRAT
+
 Koliseo* kls_new(ptrdiff_t size);
 //bool kls_set_conf(Koliseo* kls, KLS_Conf conf);
-Koliseo *kls_new_conf_alloc_ext(ptrdiff_t size, KLS_Conf conf, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Hooks ext_handlers, void* user);
-Koliseo *kls_new_conf_alloc(ptrdiff_t size, KLS_Conf conf, kls_alloc_func alloc_func, kls_free_func kls_free_func);
+Koliseo *kls_new_conf_alloc_ext(ptrdiff_t size, KLS_Conf conf, KLS_Alloc_Strat alloc_strat, KLS_Hooks ext_handlers, void* user);
+Koliseo *kls_new_conf_alloc(ptrdiff_t size, KLS_Conf conf, KLS_Alloc_Strat alloc_strat);
 Koliseo *kls_new_conf_ext(ptrdiff_t size, KLS_Conf conf, KLS_Hooks ext_handlers, void* user);
 Koliseo *kls_new_conf(ptrdiff_t size, KLS_Conf conf);
 
-Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_path, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user);
-Koliseo *kls_new_traced_alloc_handled(ptrdiff_t size, const char *output_path, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Err_Handlers err_handlers);
+Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user);
+Koliseo *kls_new_traced_alloc_handled(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers);
 Koliseo *kls_new_traced_ext(ptrdiff_t size, const char *output_path, KLS_Hooks ext_handlers, void* user);
-Koliseo *kls_new_traced_alloc(ptrdiff_t size, const char *output_path, kls_alloc_func alloc_func, kls_free_func free_func);
+Koliseo *kls_new_traced_alloc(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat);
 Koliseo *kls_new_traced(ptrdiff_t size, const char* output_path);
 Koliseo *kls_new_traced_handled(ptrdiff_t size, const char* output_path, KLS_Err_Handlers err_handlers);
 
-Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user);
-Koliseo *kls_new_dbg_alloc_handled(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Err_Handlers err_handlers);
+Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user);
+Koliseo *kls_new_dbg_alloc_handled(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers);
 Koliseo *kls_new_dbg_ext(ptrdiff_t size, KLS_Hooks ext_handlers, void* user);
-Koliseo *kls_new_dbg_alloc(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func);
+Koliseo *kls_new_dbg_alloc(ptrdiff_t size, KLS_Alloc_Strat alloc_strat);
 Koliseo *kls_new_dbg(ptrdiff_t size);
 Koliseo *kls_new_dbg_handled(ptrdiff_t size, KLS_Err_Handlers err_handlers);
 

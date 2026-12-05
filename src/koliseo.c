@@ -593,13 +593,12 @@ void kls_log(Koliseo *kls, const char *tag, const char *format, ...)
 }
 
 /**
- * Takes a ptrdiff_t size and a function pointer to the allocation function.
+ * Takes a ptrdiff_t size and an allocation strategy.
  * Additional arguments are for extensions.
- * Allocates the backing memory for a Koliseo, making it owner of that memory (must be freed with kls_free, which internally will call the passed free_func).
  * Sets the KLS_Conf field to KLS_DEFAULT_CONF.
  * Sets the fields with appropriate values if memory allocation was successful, goes to exit() otherwise.
  * @param size The size for Koliseo data field.
- * @param alloc_func The allocation function to use to init the Koliseo.
+ * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @return A pointer to the initialised Koliseo struct.
  * @see Koliseo
  * @see Koliseo_Temp
@@ -610,9 +609,9 @@ void kls_log(Koliseo *kls, const char *tag, const char *format, ...)
  * @see kls_temp_end()
  */
 #ifndef KOLISEO_HAS_LOCATE
-Koliseo *kls_new_alloc_ext(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Hooks ext_handlers, void* user)
+Koliseo *kls_new_alloc_ext(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Hooks ext_handlers, void* user)
 #else
-Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Hooks ext_handlers, void* user, Koliseo_Loc loc)
+Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Hooks ext_handlers, void* user, Koliseo_Loc loc)
 #endif // KOLISEO_HAS_LOCATE
 {
     if (size < (ptrdiff_t)sizeof(Koliseo)) {
@@ -628,7 +627,61 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_fr
         //TODO Is it better to abort the program?
         return NULL;
     }
-    void *p = alloc_func(size);
+    void *p = NULL;
+    switch (alloc_strat.mode) {
+    case KLS_ALLOC_MODE_FUNC: {
+        if (!alloc_strat.func.alloc_func) {
+#ifndef KOLISEO_HAS_LOCATE
+            fprintf(stderr,
+                    "[ERROR]    at %s():  NULL allocation func.\n", __func__);
+#else
+            fprintf(stderr,
+                    "[ERROR] " KLS_Loc_Fmt "%s():  NULL allocation func.\n", __func__);
+#endif // KOLISEO_HAS_LOCATE
+            return NULL;
+        }
+        if (alloc_strat.func.owning && !alloc_strat.func.free_func) {
+#ifndef KOLISEO_HAS_LOCATE
+            fprintf(stderr,
+                    "[ERROR]    at %s():  NULL free func for owning alloc.\n", __func__);
+#else
+            fprintf(stderr,
+                    "[ERROR] " KLS_Loc_Fmt "%s():  NULL free func for owning alloc.\n", __func__);
+#endif // KOLISEO_HAS_LOCATE
+            return NULL;
+        }
+        p = alloc_strat.func.alloc_func(size);
+    }
+    break;
+    case KLS_ALLOC_MODE_MEM: {
+        if (!alloc_strat.mem) {
+#ifndef KOLISEO_HAS_LOCATE
+            fprintf(stderr,
+                    "[ERROR]    at %s():  NULL buffer for non-owning alloc.\n", __func__);
+#else
+            fprintf(stderr,
+                    "[ERROR] " KLS_Loc_Fmt "%s():  NULL buffer for non-owning alloc.\n", __func__);
+#endif // KOLISEO_HAS_LOCATE
+            return NULL;
+        }
+        p = alloc_strat.mem;
+    }
+    break;
+    default: {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[ERROR]    at %s():  invalid allocation strat mode (%i).\n",
+                __func__, alloc_strat.mode);
+#else
+        fprintf(stderr,
+                "[ERROR] " KLS_Loc_Fmt "%s():  invalid allocation strat mode (%i).\n",
+                __func__, alloc_strat.mode);
+#endif // KOLISEO_HAS_LOCATE
+        //TODO Is it better to abort the program?
+        return NULL;
+    }
+    break;
+    }
     if (p) {
         //sprintf(msg,"Allocated (%li) for new KLS.",size);
         //kls_log("KLS",msg);
@@ -640,9 +693,17 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_fr
         kls->offset = sizeof(*kls);
         kls->prev_offset = kls->offset;
         kls->has_temp = false;
-        kls->owning = true;
         kls->t_kls = NULL;
-        kls_set_conf(kls, KLS_DEFAULT_CONF);
+        if (!kls_set_conf(kls, KLS_DEFAULT_CONF)) {
+#ifndef KOLISEO_HAS_LOCATE
+            fprintf(stderr,
+                    "[ERROR] [%s()]: Failed to set config for new Koliseo.\n",
+                    __func__);
+#else
+            fprintf(stderr, "[KLS] " KLS_Loc_Fmt "[%s()]: Failed to set config for new Kolisoe.\n", KLS_Loc_Arg(loc), __func__);
+#endif // KOLISEO_HAS_LOCATE
+            return NULL;
+        }
         kls->stats = KLS_STATS_DEFAULT;
         kls->conf.log_fp = stderr;
 
@@ -654,7 +715,7 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_fr
         } else {
             kls->extension_data = NULL;
         }
-        kls->free_func = free_func;
+        kls->alloc_strat = alloc_strat;
         kls->next = NULL;
 #ifdef KLS_DEBUG_CORE
         kls_log(kls, "KLS", "API Level { %i } ->  Allocated (%s) for new KLS.",
@@ -689,12 +750,11 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_fr
 }
 
 /**
- * Takes a ptrdiff_t size and a function pointer to the allocation function.
- * Allocates the backing memory for a Koliseo.
+ * Takes a ptrdiff_t size and an allocation strategy.
  * Sets the KLS_Conf field to KLS_DEFAULT_CONF.
  * Sets the fields with appropriate values if memory allocation was successful, goes to exit() otherwise.
  * @param size The size for Koliseo data field.
- * @param alloc_func The allocation function to use to init the Koliseo.
+ * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @return A pointer to the initialised Koliseo struct.
  * @see Koliseo
  * @see Koliseo_Temp
@@ -704,15 +764,15 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_fr
  * @see kls_temp_end()
  */
 #ifndef KOLISEO_HAS_LOCATE
-Koliseo *kls_new_alloc(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func)
+Koliseo *kls_new_alloc(ptrdiff_t size, KLS_Alloc_Strat alloc_strat)
 #else
-Koliseo *kls_new_alloc_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, Koliseo_Loc loc)
+Koliseo *kls_new_alloc_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, Koliseo_Loc loc)
 #endif // KOLISEO_HAS_LOCATE
 {
 #ifndef KOLISEO_HAS_LOCATE
-    return kls_new_alloc_ext(size, alloc_func, free_func, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA);
+    return kls_new_alloc_ext(size, alloc_strat, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA);
 #else
-    return kls_new_alloc_ext_dbg(size, alloc_func, free_func, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA, loc);
+    return kls_new_alloc_ext_dbg(size, alloc_strat, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA, loc);
 #endif // KOLISEO_HAS_LOCATE
 }
 
@@ -730,18 +790,17 @@ Koliseo *kls_new_alloc_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_f
  */
 Koliseo *kls_new(ptrdiff_t size)
 {
-    return kls_new_alloc(size, KLS_DEFAULT_ALLOCF, KLS_DEFAULT_FREEF);
+    return kls_new_alloc(size, KLS_DEFAULT_ALLOC_STRAT);
 }
 
 /**
- * Takes a ptrdiff_t size, a KLS_Conf to configure the new Koliseo, an allocation function pointer and a free function pointer.
+ * Takes a ptrdiff_t size, a KLS_Conf to configure the new Koliseo, an allocation strategy.
  * Additional arguments are for extensions.
  * Calls kls_new_alloc() to initialise the Koliseo, then calls kls_set_conf() to update the config.
  * Returns the new Koliseo.
  * @param size The size for Koliseo data field.
  * @param conf The KLS_Conf for the new Koliseo.
- * @param alloc_func The allocation function to use.
- * @param free_func The free function to use.
+ * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
@@ -749,9 +808,9 @@ Koliseo *kls_new(ptrdiff_t size)
  * @see kls_new_alloc_ext()
  * @see kls_set_conf()
  */
-Koliseo *kls_new_conf_alloc_ext(ptrdiff_t size, KLS_Conf conf, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Hooks ext_handlers, void* user)
+Koliseo *kls_new_conf_alloc_ext(ptrdiff_t size, KLS_Conf conf, KLS_Alloc_Strat alloc_strat, KLS_Hooks ext_handlers, void* user)
 {
-    Koliseo *k = kls_new_alloc_ext(size, alloc_func, free_func, ext_handlers, user);
+    Koliseo *k = kls_new_alloc_ext(size, alloc_strat, ext_handlers, user);
     bool conf_res = kls_set_conf(k, conf);
     if (!conf_res) {
         fprintf(stderr,
@@ -763,14 +822,13 @@ Koliseo *kls_new_conf_alloc_ext(ptrdiff_t size, KLS_Conf conf, kls_alloc_func al
 }
 
 /**
- * Takes a ptrdiff_t size, a KLS_Conf to configure the new Koliseo, an allocation function pointer and a free function pointer.
+ * Takes a ptrdiff_t size, a KLS_Conf to configure the new Koliseo, an allocation strategy.
  * Additional arguments are for extensions.
  * Calls kls_new_alloc() to initialise the Koliseo, then calls kls_set_conf() to update the config.
  * Returns the new Koliseo.
  * @param size The size for Koliseo data field.
  * @param conf The KLS_Conf for the new Koliseo.
- * @param alloc_func The allocation function to use.
- * @param free_func The free function to use.
+ * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
@@ -778,9 +836,9 @@ Koliseo *kls_new_conf_alloc_ext(ptrdiff_t size, KLS_Conf conf, kls_alloc_func al
  * @see kls_new_alloc()
  * @see kls_set_conf()
  */
-Koliseo *kls_new_conf_alloc(ptrdiff_t size, KLS_Conf conf, kls_alloc_func alloc_func, kls_free_func free_func)
+Koliseo *kls_new_conf_alloc(ptrdiff_t size, KLS_Conf conf, KLS_Alloc_Strat alloc_strat)
 {
-    return kls_new_conf_alloc_ext(size, conf, alloc_func, free_func, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA);
+    return kls_new_conf_alloc_ext(size, conf, alloc_strat, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA);
 }
 
 /**
@@ -797,7 +855,7 @@ Koliseo *kls_new_conf_alloc(ptrdiff_t size, KLS_Conf conf, kls_alloc_func alloc_
  */
 Koliseo *kls_new_conf_ext(ptrdiff_t size, KLS_Conf conf, KLS_Hooks ext_handlers, void* user)
 {
-    return kls_new_conf_alloc_ext(size, conf, KLS_DEFAULT_ALLOCF, KLS_DEFAULT_FREEF, ext_handlers, user);
+    return kls_new_conf_alloc_ext(size, conf, KLS_DEFAULT_ALLOC_STRAT, ext_handlers, user);
 }
 
 /**
@@ -813,25 +871,24 @@ Koliseo *kls_new_conf_ext(ptrdiff_t size, KLS_Conf conf, KLS_Hooks ext_handlers,
  */
 Koliseo *kls_new_conf(ptrdiff_t size, KLS_Conf conf)
 {
-    return kls_new_conf_alloc(size, conf, KLS_DEFAULT_ALLOCF, KLS_DEFAULT_FREEF);
+    return kls_new_conf_alloc(size, conf, KLS_DEFAULT_ALLOC_STRAT);
 }
 
 /**
- * Takes a ptrdiff_t size, a filepath for the trace output file, an allocation function pointer and a free function pointer.
+ * Takes a ptrdiff_t size, a filepath for the trace output file, an allocation strategy.
  * Additional arguments are for extensions.
  * Returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a traced Koliseo, logging to the passed filepath.
  * @param size The size for Koliseo data field.
  * @param output_path The filepath for log output.
- * @param alloc_func The allocation function to use.
- * @param free_func The free function to use.
+ * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @param err_handlers The error handlers struct for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
  * @see kls_new_conf_alloc_ext()
  */
-Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_path, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user)
+Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user)
 {
 
 #ifndef KLS_DEBUG_CORE
@@ -850,26 +907,25 @@ Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_pat
                                .err_handlers.PTRDIFF_MAX_handler = ( err_handlers.PTRDIFF_MAX_handler != NULL ? err_handlers.PTRDIFF_MAX_handler : &KLS_PTRDIFF_MAX_default_handler_dbg__),
 #endif // KOLISEO_HAS_LOCATE
     };
-    return kls_new_conf_alloc_ext(size, k, alloc_func, free_func, ext_handlers, user);
+    return kls_new_conf_alloc_ext(size, k, alloc_strat, ext_handlers, user);
 }
 
 /**
- * Takes a ptrdiff_t size, a filepath for the trace output file, an allocation function pointer and a free function pointer.
+ * Takes a ptrdiff_t size, a filepath for the trace output file, an allocation strategy.
  * Returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a traced Koliseo, logging to the passed filepath.
  * @param size The size for Koliseo data field.
  * @param output_path The filepath for log output.
- * @param alloc_func The allocation function to use.
- * @param free_func The free function to use.
+ * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @param err_handlers The error handlers struct for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
  * @see kls_new_conf_alloc()
  */
-Koliseo *kls_new_traced_alloc_handled(ptrdiff_t size, const char *output_path, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Err_Handlers err_handlers)
+Koliseo *kls_new_traced_alloc_handled(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers)
 {
-    return kls_new_traced_alloc_handled_ext(size, output_path, alloc_func, free_func, err_handlers, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA);
+    return kls_new_traced_alloc_handled_ext(size, output_path, alloc_strat, err_handlers, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA);
 }
 
 /**
@@ -887,26 +943,25 @@ Koliseo *kls_new_traced_alloc_handled(ptrdiff_t size, const char *output_path, k
 Koliseo *kls_new_traced_ext(ptrdiff_t size, const char *output_path, KLS_Hooks ext_handlers, void* user)
 {
     KLS_Err_Handlers err_handlers = KLS_DEFAULT_ERR_HANDLERS;
-    return kls_new_traced_alloc_handled_ext(size, output_path, KLS_DEFAULT_ALLOCF, KLS_DEFAULT_FREEF, err_handlers, ext_handlers, user);
+    return kls_new_traced_alloc_handled_ext(size, output_path, KLS_DEFAULT_ALLOC_STRAT, err_handlers, ext_handlers, user);
 }
 
 /**
- * Takes a ptrdiff_t size, a filepath for the trace output file, an allocation function pointer and a free function pointer.
+ * Takes a ptrdiff_t size, a filepath for the trace output file, an allocation strategy.
  * Returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a traced Koliseo, logging to the passed filepath.
  * @param size The size for Koliseo data field.
  * @param output_path The filepath for log output.
- * @param alloc_func The allocation function to use.
- * @param free_func The free function to use.
+ * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
  * @see kls_new_conf_alloc()
  */
-Koliseo *kls_new_traced_alloc(ptrdiff_t size, const char *output_path, kls_alloc_func alloc_func, kls_free_func free_func)
+Koliseo *kls_new_traced_alloc(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat)
 {
     KLS_Err_Handlers err_handlers = KLS_DEFAULT_ERR_HANDLERS;
-    return kls_new_traced_alloc_handled(size, output_path, alloc_func, free_func, err_handlers);
+    return kls_new_traced_alloc_handled(size, output_path, alloc_strat, err_handlers);
 }
 
 /**
@@ -922,7 +977,7 @@ Koliseo *kls_new_traced_alloc(ptrdiff_t size, const char *output_path, kls_alloc
  */
 Koliseo *kls_new_traced(ptrdiff_t size, const char *output_path)
 {
-    return kls_new_traced_alloc(size, output_path, KLS_DEFAULT_ALLOCF, KLS_DEFAULT_FREEF);
+    return kls_new_traced_alloc(size, output_path, KLS_DEFAULT_ALLOC_STRAT);
 }
 
 /**
@@ -939,23 +994,22 @@ Koliseo *kls_new_traced(ptrdiff_t size, const char *output_path)
  */
 Koliseo *kls_new_traced_handled(ptrdiff_t size, const char *output_path, KLS_Err_Handlers err_handlers)
 {
-    return kls_new_traced_alloc_handled(size, output_path, KLS_DEFAULT_ALLOCF, KLS_DEFAULT_FREEF, err_handlers);
+    return kls_new_traced_alloc_handled(size, output_path, KLS_DEFAULT_ALLOC_STRAT, err_handlers);
 }
 
 /**
- * Takes a ptrdiff_t size, an allocation function pointer and a free function pointer, and returns a pointer to the prepared Koliseo.
+ * Takes a ptrdiff_t size, an allocation strategy, and returns a pointer to the prepared Koliseo.
  * Additional arguments are for extensions.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a debug Koliseo (printing to stderr).
  * @param size The size for Koliseo data field.
- * @param alloc_func The allocation function to use.
- * @param free_func The free function to use.
+ * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @param err_handlers The error handlers for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
  * @see kls_new_conf_alloc_ext()
  */
-Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user)
+Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user)
 {
 #ifndef KLS_DEBUG_CORE
     fprintf(stderr,
@@ -972,26 +1026,25 @@ Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, kls_alloc_func alloc_func
         .err_handlers.PTRDIFF_MAX_handler = ( err_handlers.PTRDIFF_MAX_handler != NULL ? err_handlers.PTRDIFF_MAX_handler : &KLS_PTRDIFF_MAX_default_handler_dbg__),
 #endif // KOLIEO_HAS_LOCATE
     };
-    Koliseo * kls = kls_new_conf_alloc_ext(size, k, alloc_func, free_func, ext_handlers, user);
+    Koliseo * kls = kls_new_conf_alloc_ext(size, k, alloc_strat, ext_handlers, user);
     kls->conf.verbose_lvl = 1;
     return kls;
 }
 
 /**
- * Takes a ptrdiff_t size, an allocation function pointer and a free function pointer, and returns a pointer to the prepared Koliseo.
+ * Takes a ptrdiff_t size, an allocation strategy, and returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a debug Koliseo (printing to stderr).
  * @param size The size for Koliseo data field.
- * @param alloc_func The allocation function to use.
- * @param free_func The free function to use.
+ * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @param err_handlers The error handlers for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
  * @see kls_new_conf()
  */
-Koliseo *kls_new_dbg_alloc_handled(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Err_Handlers err_handlers)
+Koliseo *kls_new_dbg_alloc_handled(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers)
 {
-    return kls_new_dbg_alloc_handled_ext(size, alloc_func, free_func, err_handlers, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA);
+    return kls_new_dbg_alloc_handled_ext(size, alloc_strat, err_handlers, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA);
 }
 
 /**
@@ -1007,24 +1060,23 @@ Koliseo *kls_new_dbg_alloc_handled(ptrdiff_t size, kls_alloc_func alloc_func, kl
 Koliseo *kls_new_dbg_ext(ptrdiff_t size, KLS_Hooks ext_handlers, void* user)
 {
     KLS_Err_Handlers err_handlers = KLS_DEFAULT_ERR_HANDLERS;
-    return kls_new_dbg_alloc_handled_ext(size, KLS_DEFAULT_ALLOCF, KLS_DEFAULT_FREEF, err_handlers, ext_handlers, user);
+    return kls_new_dbg_alloc_handled_ext(size, KLS_DEFAULT_ALLOC_STRAT, err_handlers, ext_handlers, user);
 }
 
 /**
- * Takes a ptrdiff_t size, an allocation function pointer and a free function pointer, and returns a pointer to the prepared Koliseo.
+ * Takes a ptrdiff_t size, an allocation strategy, and returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a debug Koliseo (printing to stderr).
  * @param size The size for Koliseo data field.
- * @param alloc_func The allocation function to use.
- * @param free_func The free function to use.
+ * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
  * @see kls_new_conf()
  */
-Koliseo *kls_new_dbg_alloc(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func)
+Koliseo *kls_new_dbg_alloc(ptrdiff_t size, KLS_Alloc_Strat alloc_strat)
 {
     KLS_Err_Handlers err_handlers = KLS_DEFAULT_ERR_HANDLERS;
-    return kls_new_dbg_alloc_handled(size, alloc_func, free_func, err_handlers);
+    return kls_new_dbg_alloc_handled(size, alloc_strat, err_handlers);
 }
 
 /**
@@ -1038,7 +1090,7 @@ Koliseo *kls_new_dbg_alloc(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_f
  */
 Koliseo *kls_new_dbg(ptrdiff_t size)
 {
-    return kls_new_dbg_alloc(size, KLS_DEFAULT_ALLOCF, KLS_DEFAULT_FREEF);
+    return kls_new_dbg_alloc(size, KLS_DEFAULT_ALLOC_STRAT);
 }
 
 /**
@@ -1053,7 +1105,7 @@ Koliseo *kls_new_dbg(ptrdiff_t size)
  */
 Koliseo *kls_new_dbg_handled(ptrdiff_t size, KLS_Err_Handlers err_handlers)
 {
-    return kls_new_dbg_alloc_handled(size, KLS_DEFAULT_ALLOCF, KLS_DEFAULT_FREEF, err_handlers);
+    return kls_new_dbg_alloc_handled(size, KLS_DEFAULT_ALLOC_STRAT, err_handlers);
 }
 
 /**
@@ -1068,6 +1120,37 @@ bool kls_set_conf(Koliseo *kls, KLS_Conf conf)
         fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo was NULL.\n", __func__);
         //TODO: is it better to exit() here?
         return false;
+    }
+
+    if (conf.growable) {
+        switch (kls->alloc_strat.mode) {
+        case KLS_ALLOC_MODE_MEM: {
+            fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo is non-owning, does not support growable feature.\n", __func__);
+            return false;
+        }
+        break;
+        case KLS_ALLOC_MODE_FUNC: {
+            if (!kls->alloc_strat.func.owning) {
+                fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo is non-owning, does not support growable feature.\n", __func__);
+                return false;
+            }
+        }
+        break;
+        default: {
+#ifndef KOLISEO_HAS_LOCATE
+            fprintf(stderr,
+                    "[ERROR]    at %s():  invalid allocation strat mode (%i).\n",
+                    __func__, kls->alloc_strat.mode);
+#else
+            fprintf(stderr,
+                    "[ERROR] " KLS_Loc_Fmt "%s():  invalid allocation strat mode (%i).\n",
+                    __func__, kls->alloc_strat.mode);
+#endif // KOLISEO_HAS_LOCATE
+            //TODO Is it better to abort the program?
+            return false;
+        }
+        break;
+        }
     }
 
     kls->conf = conf;
@@ -1420,12 +1503,41 @@ KLS_Push_Result kls__temp_advance_dbg(Koliseo_Temp* kls_t, ptrdiff_t size, ptrdi
 
 bool kls__try_grow(Koliseo* kls, ptrdiff_t needed)
 {
+    assert(kls);
+    switch (kls->alloc_strat.mode) {
+    case KLS_ALLOC_MODE_MEM: {
+        fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo is non-owning, does not support growable feature.\n", __func__);
+        return false;
+    }
+    break;
+    case KLS_ALLOC_MODE_FUNC: {
+        if (!kls->alloc_strat.func.owning) {
+            fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo is non-owning, does not support growable feature.\n", __func__);
+            return false;
+        }
+    }
+    break;
+    default: {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[ERROR]    at %s():  invalid allocation strat mode (%i).\n",
+                __func__, kls->alloc_strat.mode);
+#else
+        fprintf(stderr,
+                "[ERROR] " KLS_Loc_Fmt "%s():  invalid allocation strat mode (%i).\n",
+                __func__, kls->alloc_strat.mode);
+#endif // KOLISEO_HAS_LOCATE
+        //TODO Is it better to abort the program?
+        return false;
+    }
+    break;
+    }
     assert(kls->next == NULL);
     ptrdiff_t new_size = KLS_MAX(kls->size * 2, needed);
     KLS_Hooks hooks = kls->hooks;
     hooks.on_new_handler = NULL; // We don't want the extension handler to run again on the tail
     // since the extension_data is shared
-    Koliseo* new_kls = kls_new_conf_alloc_ext(new_size, kls->conf, KLS_DEFAULT_ALLOCF, KLS_DEFAULT_FREEF, hooks, kls->extension_data);
+    Koliseo* new_kls = kls_new_conf_alloc_ext(new_size, kls->conf, KLS_DEFAULT_ALLOC_STRAT, hooks, kls->extension_data);
     kls_log(kls, "DEBUG", "%s(): growing Koliseo, new size: {%td}", __func__, new_size);
     if (!new_kls) return false;
     kls->next = new_kls;
@@ -2363,13 +2475,35 @@ bool kls_free(Koliseo *kls)
                         (current->conf.log_fp == stdout ? "stdout" : "stderr"));
             }
         }
-        if (current->owning) {
-            if (current->free_func == NULL) {
-                fprintf(stderr,
-                        "[ERROR]    %s(): free function was NULL.\n", __func__);
-                return false;
+        switch (current->alloc_strat.mode) {
+        case KLS_ALLOC_MODE_MEM: {
+        }
+        break;
+        case KLS_ALLOC_MODE_FUNC: {
+            if (current->alloc_strat.func.owning) {
+                if (current->alloc_strat.func.free_func == NULL) {
+                    fprintf(stderr,
+                            "[ERROR]    %s(): free function was NULL.\n", __func__);
+                    return false;
+                }
+                current->alloc_strat.func.free_func(current);
             }
-            current->free_func(current);
+        }
+        break;
+        default: {
+#ifndef KOLISEO_HAS_LOCATE
+            fprintf(stderr,
+                    "[ERROR]    at %s():  invalid allocation strat mode (%i).\n",
+                    __func__, current->alloc_strat.mode);
+#else
+            fprintf(stderr,
+                    "[ERROR] " KLS_Loc_Fmt "%s():  invalid allocation strat mode (%i).\n",
+                    __func__, current->alloc_strat.mode);
+#endif // KOLISEO_HAS_LOCATE
+            //TODO Is it better to abort the program?
+            return false;
+        }
+        break;
         }
         current = next;
     }

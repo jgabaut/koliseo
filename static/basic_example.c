@@ -7,9 +7,12 @@ typedef struct Example {
 
 #include "../src/koliseo.h"
 
+static char my_buf[KLS_DEFAULT_SIZE]; // Used for a non-owning, non-growable Koliseo.
+
 int main(void)
 {
-    //Init the arena and provide an optional file path for internal kls logging.
+    //Init the arena using KLS_DEFAULT_ALLOC_STRAT, making this Koliseo owning,
+    //and provide an optional file path for internal kls logging.
     //If KLS_DEBUG_CORE is not defined for the library, a warning will be displayed and no logging is done.
     Koliseo *kls = kls_new_traced(KLS_DEFAULT_SIZE, "./static/debug_log.txt");
     if (!kls) {
@@ -46,5 +49,21 @@ int main(void)
 
     //Free the arena
     if (!kls_free(kls)) return 1;
+
+    //Init the non-owning arena.
+    Koliseo *non_owning_kls = kls_new_alloc(KLS_DEFAULT_SIZE, (KLS_Alloc_Strat) {
+        .mode = KLS_ALLOC_MODE_MEM,
+        .mem = my_buf,
+    });
+    if (!non_owning_kls) {
+        fprintf(stderr, "Failed Koliseo allocation\n");
+        return 1;
+    }
+
+    int* foo = KLS_PUSH(non_owning_kls, int);
+
+    //Free the arena (underlying memory is not owned and not freed)
+    if (!kls_free(non_owning_kls)) return 1;
+
     return 0;
 }

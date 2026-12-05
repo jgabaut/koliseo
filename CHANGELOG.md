@@ -9,9 +9,13 @@
 - Add `kls_get_size()`, `kls_get_available()`, `kls_has_temp()`
 - Add `kls_push_error_to_string()`
 - Add `_WITH_ERR` macros, expecting `*KLS_Push_Error` for error reporting
+- Add `KLS_Alloc_Strat`
 
 ### Changed
 
+- Refactor `new_alloc` function API to take a `KLS_Alloc_Strat`
+  - With `.mode == KLS_ALLOC_MODE_MEM`, one can pass in raw memory and not specify a `free_func`
+- Refactor `Koliseo` to store `KLS_Alloc_Strat` instead of just `kls_free_func`
 - Refactor push/repush function API to take a pointer to `KLS_Push_Error`
   - `NULL` can be passed in when not interested in getting the specific error
   - Failures still return `NULL` indipendently of the availability of error buffer

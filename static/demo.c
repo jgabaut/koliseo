@@ -16,6 +16,8 @@ void usage(char *progname)
     fprintf(stderr, "  [-a]  Makes the demo not interactive.\n");
 }
 
+static char my_buf[2048];
+
 int main(int argc, char **argv)
 {
 
@@ -262,6 +264,20 @@ int main(int argc, char **argv)
     //This should also clean up an eventual Koliseo_Temp
     printf("[Free Koliseo]\n");
     kls_free(kls);
+
+    printf("[Making a non-owning Koliseo]\n");
+    Koliseo* non_owning_kls = kls_new_alloc(2048, (KLS_Alloc_Strat) {
+        .mode = KLS_ALLOC_MODE_MEM,
+        .mem = my_buf
+    });
+
+    int* foo = KLS_PUSH(non_owning_kls, int);
+
+    *foo = 42;
+
+    print_dbg_kls(non_owning_kls);
+
+    kls_free(non_owning_kls);
 
     printf("[End of demo]\n");
     printf("[End of demo for Koliseo, API lvl [%i] v%s ]\n",
