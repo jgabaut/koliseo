@@ -259,6 +259,31 @@ KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has
 }
 
 /**
+ * Used to prepare a KLS_Alloc_Strat from a buffer.
+ * @see KLS_Alloc_Strat
+ */
+KLS_Alloc_Strat kls_alloc_strat_buf(char* buf)
+{
+    return (KLS_Alloc_Strat) {
+        .mode = KLS_ALLOC_MODE_MEM,
+        .mem = buf,
+    };
+}
+
+/**
+ * Used to prepare a KLS_Alloc_Strat from a KLS_Alloc_Func_Meta.
+ * @see KLS_Alloc_Strat
+ * @see KLS_Alloc_Func_Meta
+ */
+KLS_Alloc_Strat kls_alloc_strat_func(KLS_Alloc_Func_Meta meta)
+{
+    return (KLS_Alloc_Strat) {
+        .mode = KLS_ALLOC_MODE_FUNC,
+        .func = meta,
+    };
+}
+
+/**
  * Prints enabled Koliseo features to stderr.
  */
 void kls_dbg_features(void)

@@ -269,6 +269,9 @@ KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_w
 
 KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath);
 
+KLS_Alloc_Strat kls_alloc_strat_buf(char* buf);
+KLS_Alloc_Strat kls_alloc_strat_func(KLS_Alloc_Func_Meta meta);
+
 void kls_dbg_features(void);
 
 /**

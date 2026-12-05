@@ -51,10 +51,7 @@ int main(void)
     if (!kls_free(kls)) return 1;
 
     //Init the non-owning arena.
-    Koliseo *non_owning_kls = kls_new_alloc(KLS_DEFAULT_SIZE, (KLS_Alloc_Strat) {
-        .mode = KLS_ALLOC_MODE_MEM,
-        .mem = my_buf,
-    });
+    Koliseo *non_owning_kls = kls_new_alloc(KLS_DEFAULT_SIZE, kls_alloc_strat_buf(my_buf));
     if (!non_owning_kls) {
         fprintf(stderr, "Failed Koliseo allocation\n");
         return 1;

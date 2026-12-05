@@ -266,10 +266,7 @@ int main(int argc, char **argv)
     kls_free(kls);
 
     printf("[Making a non-owning Koliseo]\n");
-    Koliseo* non_owning_kls = kls_new_alloc(2048, (KLS_Alloc_Strat) {
-        .mode = KLS_ALLOC_MODE_MEM,
-        .mem = my_buf
-    });
+    Koliseo* non_owning_kls = kls_new_alloc(2048, kls_alloc_strat_buf(my_buf));
 
     int* foo = KLS_PUSH(non_owning_kls, int);
 
