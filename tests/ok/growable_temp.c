@@ -11,6 +11,7 @@ int main(void)
 {
     //Init the arena
     Koliseo* kls = kls_new(1000);
+    assert(kls);
     kls->conf.growable = true;
     Koliseo_Temp* kls_t = kls_temp_start(kls);
 

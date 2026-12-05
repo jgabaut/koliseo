@@ -7,6 +7,7 @@ int main(void)
 {
     // Init the arena
     Koliseo* kls = kls_new(sizeof(Koliseo)+96*sizeof(char));
+    assert(kls);
     kls->conf.growable = true;
 
     // Allocate most of the arena first

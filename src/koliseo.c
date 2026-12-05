@@ -1108,6 +1108,41 @@ Koliseo *kls_new_dbg_handled(ptrdiff_t size, KLS_Err_Handlers err_handlers)
     return kls_new_dbg_alloc_handled(size, KLS_DEFAULT_ALLOC_STRAT, err_handlers);
 }
 
+static bool kls__allows_growing(const Koliseo* kls)
+{
+    assert(kls);
+    assert(kls->conf.growable);
+    switch (kls->alloc_strat.mode) {
+    case KLS_ALLOC_MODE_MEM: {
+        fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo is non-owning, does not support growable feature.\n", __func__);
+        return false;
+    }
+    break;
+    case KLS_ALLOC_MODE_FUNC: {
+        if (!kls->alloc_strat.func.owning) {
+            fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo is non-owning, does not support growable feature.\n", __func__);
+            return false;
+        }
+    }
+    break;
+    default: {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[ERROR]    at %s():  invalid allocation strat mode (%i).\n",
+                __func__, kls->alloc_strat.mode);
+#else
+        fprintf(stderr,
+                "[ERROR] " KLS_Loc_Fmt "%s():  invalid allocation strat mode (%i).\n",
+                __func__, kls->alloc_strat.mode);
+#endif // KOLISEO_HAS_LOCATE
+        //TODO Is it better to abort the program?
+        return false;
+    }
+    break;
+    }
+    return true;
+}
+
 /**
  * Updates the KLS_Conf for the passed Koliseo pointer. Internal usage.
  * @param kls The Koliseo pointer to update.
@@ -1123,33 +1158,10 @@ bool kls_set_conf(Koliseo *kls, KLS_Conf conf)
     }
 
     if (conf.growable) {
-        switch (kls->alloc_strat.mode) {
-        case KLS_ALLOC_MODE_MEM: {
-            fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo is non-owning, does not support growable feature.\n", __func__);
+        kls->conf.growable = true;
+        if (!kls__allows_growing(kls)) {
+            fprintf(stderr, "[ERROR] [%s()]: cannot allow growing.\n", __func__);
             return false;
-        }
-        break;
-        case KLS_ALLOC_MODE_FUNC: {
-            if (!kls->alloc_strat.func.owning) {
-                fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo is non-owning, does not support growable feature.\n", __func__);
-                return false;
-            }
-        }
-        break;
-        default: {
-#ifndef KOLISEO_HAS_LOCATE
-            fprintf(stderr,
-                    "[ERROR]    at %s():  invalid allocation strat mode (%i).\n",
-                    __func__, kls->alloc_strat.mode);
-#else
-            fprintf(stderr,
-                    "[ERROR] " KLS_Loc_Fmt "%s():  invalid allocation strat mode (%i).\n",
-                    __func__, kls->alloc_strat.mode);
-#endif // KOLISEO_HAS_LOCATE
-            //TODO Is it better to abort the program?
-            return false;
-        }
-        break;
         }
     }
 
@@ -1504,33 +1516,9 @@ KLS_Push_Result kls__temp_advance_dbg(Koliseo_Temp* kls_t, ptrdiff_t size, ptrdi
 bool kls__try_grow(Koliseo* kls, ptrdiff_t needed)
 {
     assert(kls);
-    switch (kls->alloc_strat.mode) {
-    case KLS_ALLOC_MODE_MEM: {
-        fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo is non-owning, does not support growable feature.\n", __func__);
+    if (!kls__allows_growing(kls)) {
+        fprintf(stderr, "[ERROR] [%s()]: cannot allow growing.\n", __func__);
         return false;
-    }
-    break;
-    case KLS_ALLOC_MODE_FUNC: {
-        if (!kls->alloc_strat.func.owning) {
-            fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo is non-owning, does not support growable feature.\n", __func__);
-            return false;
-        }
-    }
-    break;
-    default: {
-#ifndef KOLISEO_HAS_LOCATE
-        fprintf(stderr,
-                "[ERROR]    at %s():  invalid allocation strat mode (%i).\n",
-                __func__, kls->alloc_strat.mode);
-#else
-        fprintf(stderr,
-                "[ERROR] " KLS_Loc_Fmt "%s():  invalid allocation strat mode (%i).\n",
-                __func__, kls->alloc_strat.mode);
-#endif // KOLISEO_HAS_LOCATE
-        //TODO Is it better to abort the program?
-        return false;
-    }
-    break;
     }
     assert(kls->next == NULL);
     ptrdiff_t new_size = KLS_MAX(kls->size * 2, needed);
