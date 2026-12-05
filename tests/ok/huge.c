@@ -14,11 +14,13 @@ int main(void) {
     kls_formatSize(SIZE_MAX, buf, 2000);
     printf("SIZE_MAX is {%s} bytes.\n", buf);
 
+    KLS_Push_Error error = 0;
     kls_push_zero_ext(
         k,
         (ptrdiff_t)huge,
         1,
-        1
+        1,
+        &error
     );
     kls_free(k);
     return 0;

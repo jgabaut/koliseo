@@ -198,7 +198,8 @@ char* kls_pit_push_zero(KLS_Pit* pit, ptrdiff_t size, ptrdiff_t align, ptrdiff_t
         return NULL;
     }
     char* res = NULL;
-    res = kls_push_zero(head, size, align, count); // We have a custom OOM handler
+    KLS_Push_Error error = 0;
+    res = kls_push_zero(head, size, align, count, &error); // We have a custom OOM handler
     if (!res) {
         // fprintf(stderr, "%s():    Failed push to head Koliseo, creation of new_kls\n", __func__);
         if (!kls_pit_grow(pit)) {

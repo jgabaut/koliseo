@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.7.0] - 2026-12-05
+
+### Added
+
+- `KLS_Region` extension now stores source position of allocation when built with `-DKOLISEO_HAS_LOCATE`
+- Add `ignore_hook_failures` to `KLS_Conf`
+- Add `kls_get_size()`, `kls_get_available()`, `kls_has_temp()`
+- Add `kls_push_error_to_string()`
+- Add `_WITH_ERR` macros, expecting `*KLS_Push_Error` for error reporting
+- Add `KLS_Alloc_Strat`
+
+### Changed
+
+- Refactor `new_alloc` function API to take a `KLS_Alloc_Strat`
+  - With `.mode == KLS_ALLOC_MODE_MEM`, one can pass in raw memory and not specify a `free_func`
+- Refactor `Koliseo` to store `KLS_Alloc_Strat` instead of just `kls_free_func`
+- Refactor push/repush function API to take a pointer to `KLS_Push_Error`
+  - `NULL` can be passed in when not interested in getting the specific error
+  - Failures still return `NULL` indipendently of the availability of error buffer
+  - Existing macros pass in `KLS_DEFAULT_PUSH_ERRBUF`, softening the refactor requirements
+    - When user does not define `KLS_DEFAULT_BUFFER`, it will be `NULL` on builds that can't detect support for `thread_local`
+    - `KLS_USE_DEFAULT_PUSH_ERRBUF` will be defined as `1` when `thread_local` support is detected
+  - New macros `_WITH_ERR`, expecting an error buffer
+- Do not go to `exit()` in:
+  - `KLS_OOM_default_handler__`
+  - `KLS_PTRDIFF_MAX_default_handler__`
+  - `KLS_ZEROCOUNT_default_handler__`
+  - All occurrences in lib code
+- `kls_temp_push_zero_ext` now invokes error handlers, consistent with `kls_temp_repush`
+- `KLS_ALIGNOF` is `__alignof` when on `MSVC`
+- All hooks now return `bool`
+- When a hook is registered, hook failure now causes the calling function to fail (`NULL` return, for now) unless `conf.ignore_hook_failures` is set
+- Drop `KLS_Stats.worst_pushcall_time`
+- Drop `Koliseo.hooks_len`
+- Drop `_POSIX_C_SOURCE` definition
+- Drop include of `profileapi.h` on `_WIN32` builds
+- Use `$(prefix)` for `TARGET_INSTALL_DIR`
+- Use `$(libdir)` and `$(includedir)` for `install`
+- `KLS_Conf` fields are now `bool` where convenient
+- `kls_clear`, `kls_free` and `kls_temp_end` now return `bool`
+
 ## [0.6.6] - 2026-11-22
 
 ### Changed

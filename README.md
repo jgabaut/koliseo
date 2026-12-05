@@ -11,12 +11,14 @@
   + [Building](#building)
   + [Extra features](#extra_features)
     + [Debug](#extra_debug)
+    + [Thread-local push error buffer](#extra_push_errbuf)
     + [Locate](#extra_locate)
     + [Gulp](#extra_gulp)
     + [Region](#extra_region)
     + [Templates](#templates)
     + [Experimental](#extra_exper)
     + [How to use extras](#extra_howto)
+  + [Error handling](#errors)
   + [Extensions](#extensions)
   + [Documentation](#docs)
   + [Supported platforms](#support)
@@ -31,7 +33,7 @@
   - A dedicated temporary arena `Koliseo_Temp` API
   - Support for `ASan` checks on arena memory usage
   - Support for optional chaining of arenas on space exhaustion
-  - Customizable error handlers
+  - Customizable error handlers (see [this section](#errors))
   - Customizable extension slot (see [this section](#extensions))
     - See the [region](#extra_region) section for an example
   - Customizable templates for data structs using the arena (see [this section](#templates))
@@ -54,22 +56,62 @@ typedef struct Example {
     int val;
 } Example;
 
+#define KOLISEO_HAS_DEFAULT_PUSH_ERRBUF
 #include "../src/koliseo.h"
+
+static char my_buf[KLS_DEFAULT_SIZE]; // Used for a non-owning, non-growable Koliseo.
 
 int main(void)
 {
-    //Init the arena
+    //Init the arena. This uses KLS_DEFAULT_ALLOC_STRAT, making this Koliseo owning.
     Koliseo* kls = kls_new(KLS_DEFAULT_SIZE);
+    if (!kls) {
+        fprintf(stderr, "Failed Koliseo allocation\n");
+        return 1;
+    }
 
     //Use the arena (see demo for Koliseo_Temp usage)
     Example* e = KLS_PUSH(kls, Example);
+    if (!e) {
+        fprintf(stderr, "Failed Example allocation\n");
+#if KLS_USE_DEFAULT_ERRBUF
+        fprintf(stderr, "Error was: %s\n",
+            kls_last_error_to_string());
+#endif // KLS_USE_DEFAULT_ERRBUF
+        kls_free(kls);
+        return 1;
+    }
     e->val = 42;
+
+    //Optional error buffer
+    KLS_Push_Error err = 0;
+    Example* e_diag = KLS_PUSH_WITH_ERR(kls, Example, &err);
+    if (!e_diag) {
+        fprintf(stderr, "Failed Example allocation: %s\n",
+            kls_push_error_to_string(err));
+        kls_free(kls);
+        return 1;
+    }
+    e_diag->val = 1337;
 
     //Show contents to stdout
     print_dbg_kls(kls);
 
     //Free the arena
-    kls_free(kls);
+    if (!kls_free(kls)) return 1;
+
+    //Init the non-owning arena.
+    Koliseo *non_owning_kls = kls_new_alloc(KLS_DEFAULT_SIZE,
+        kls_alloc_strat_buf(my_buf));
+    if (!non_owning_kls) {
+        fprintf(stderr, "Failed Koliseo allocation\n");
+        return 1;
+    }
+
+    int* foo = KLS_PUSH(non_owning_kls, int);
+
+    //Free the arena (underlying memory is not owned and not freed)
+    if (!kls_free(non_owning_kls)) return 1;
     return 0;
 }
 ```
@@ -94,7 +136,7 @@ int main(void)
   ```
   - To free the arena:
   ```c
-  void kls_free(Koliseo* kls)
+  bool kls_free(Koliseo* kls)
   ```
 
   For more documentation on the available functions, see [this section.](#docs)
@@ -131,6 +173,7 @@ int main(void)
   - Run `./configure --enable-debug` to setup the `Makefile` appropriately and build with `-DKLS_DEBUG_CORE` flag.
     - By default, enabling debug this way also adds `-DKLS_SETCONF_DEBUG` to the demo build. This preproc guard lets you really debug kls initialisation, by printing logs from inside `kls_set_conf()`.
   - Run `./configure --enable-locate` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_LOCATE` flag.
+  - Run `./configure --enable-push-errbuf` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_DEFAULT_PUSH_ERRBUF` flag.
   - Run `./configure --enable-region` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_REGION` flag. :construction: (After 0.5, this is no longer relevant) :construction:
   - Run `./configure --enable-gulp` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_GULP` flag. :construction: (After 0.5, this is no longer relevant) :construction:
   - Run `./configure --enable-exper` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_EXPER` flag.
@@ -152,6 +195,11 @@ int main(void)
 ### Core debug <a name = "extra_debug"></a>
 
   Extra debug for core calls, may be too verbose for some applications.
+
+### Thread-local push error buffer <a name = "extra_push_errbuf"></a>
+
+  Thread-local buffer for last push error (`errno`-like)
+  On builds missing support for `thread_local`, `KLS_HAS_DEFAULT_PUSH_ERRBUF` is defined as `0`
 
 ### Locate <a name = "extra_locate"></a>
 
@@ -219,8 +267,28 @@ int main(void)
   - Region: `KOLISEO_HAS_REGION` :construction: (After 0.5, this macro is no longer used) :construction:
   - Debug: `KLS_DEBUG_CORE`
   - Locate: `KOLISEO_HAS_LOCATE`
+  - Thread-local push error buffer: `KOLISEO_HAS_DEFAULT_PUSH_ERRBUF`
   - Gulp: `KOLISEO_HAS_GULP` :construction: (After 0.5, this macro is no longer used) :construction:
   - Experimental: `KOLISEO_HAS_EXPER`
+
+## Error handling <a name = "errors"></a>
+
+  You can set custom error handlers to override the default behaviour:
+
+```c
+typedef struct KLS_Err_Handlers {
+    KLS_OOM_Handler* OOM_handler; /**< Pointer to handler for Out-Of-Memory errors in push calls.*/
+    KLS_PTRDIFF_MAX_Handler* PTRDIFF_MAX_handler; /**< Pointer to handler for count > (PTRDIFF_MAX / size) errors in push calls.*/
+    KLS_ZEROCOUNT_Handler* ZEROCOUNT_handler; /**< Pointer to handler for zero-count errors in push calls.*/
+} KLS_Err_Handlers;
+typedef struct KLS_Conf {
+    // [More fields...]
+    KLS_Err_Handlers err_handlers; /**< Used to pass custom error handlers for push calls.*/
+} KLS_Conf;
+```
+
+  Default handlers print a notice to `stderr` and call `exit()`.
+  Some errors (e.g. invalid size or align) do not support custom handling as of now, instead causing push calls to return `NULL`.
 
 ## Extensions <a name = "extensions"></a>
 

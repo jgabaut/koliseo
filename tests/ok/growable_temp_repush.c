@@ -7,7 +7,8 @@ int main(void)
 {
     // Init the arena
     Koliseo* kls = kls_new(sizeof(Koliseo)+96*sizeof(char));
-    kls->conf.growable = 1;
+    assert(kls);
+    kls->conf.growable = true;
 
     // Allocate most of the arena first
     void *filler = KLS_PUSH_ARR(kls, char, 80);
@@ -22,9 +23,10 @@ int main(void)
     
     Koliseo_Temp* kls_t = kls_temp_start(kls);
 
+    KLS_Push_Error error = 0;
     // Request more space than remains in the original arena
     int *grown = kls_temp_repush(kls_t, values, sizeof(int),
-                            _Alignof(int), 2, 64);
+                            _Alignof(int), 2, 64, &error);
 
     assert(grown != NULL);
     assert(grown[0] == 42);

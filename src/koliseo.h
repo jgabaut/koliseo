@@ -24,6 +24,8 @@
 #define KLS_ALIGNOF _Alignof
 #elif defined(__GNUC__) || defined(__clang__)
 #define KLS_ALIGNOF __alignof__
+#elif defined(_MSC_VER)
+#define KLS_ALIGNOF __alignof
 #else
 #define KLS_ALIGNOF(type) offsetof(struct { char c; type t; }, t)
 #endif // __STDC_VERSION__ && __STDC_VERSION__ >= 201112L //We need C11
@@ -52,16 +54,12 @@ extern "C" {
 #define KOLISEO_HAS_LOCATE // Used for enabling caller location arguments for some APIs.
 #endif // KOLISEO_HAS_LOCATE
 */
-
-#ifdef _WIN32
-#include <profileapi.h>		//Used for QueryPerformanceFrequency(), QueryPerformanceCounter()
-#endif
 #endif //KLS_DEBUG_CORE
 
 #ifdef KOLISEO_HAS_LOCATE
 typedef struct Koliseo_Loc {
     const char* file;
-    const int line;
+    int line;
     const char* func;
 } Koliseo_Loc;
 
@@ -85,11 +83,28 @@ typedef struct Koliseo_Loc {
 #endif // KOLISEO_HAS_LOCATE
 
 #define KLS_MAJOR 0 /**< Represents current major release.*/
-#define KLS_MINOR 6 /**< Represents current minor release.*/
-#define KLS_PATCH 6 /**< Represents current patch release.*/
+#define KLS_MINOR 7 /**< Represents current minor release.*/
+#define KLS_PATCH 0 /**< Represents current patch release.*/
 
 typedef void*(kls_alloc_func)(size_t); /**< Used to select an allocation function for the arena's backing memory.*/
 typedef void(kls_free_func)(void*); /**< Used to select a free function for the arena's backing memory.*/
+
+typedef enum KLS_Alloc_Strat_Mode {
+    KLS_ALLOC_MODE_FUNC,
+    KLS_ALLOC_MODE_MEM,
+} KLS_Alloc_Strat_Mode;
+
+typedef struct KLS_Alloc_Func_Meta {
+    kls_alloc_func* alloc_func;
+    kls_free_func* free_func;
+    bool owning;
+} KLS_Alloc_Func_Meta;
+
+typedef struct KLS_Alloc_Strat {
+    KLS_Alloc_Strat_Mode mode;
+    KLS_Alloc_Func_Meta func;
+    void* mem;
+} KLS_Alloc_Strat;
 
 #define STRINGIFY_2(x) #x
 
@@ -107,7 +122,7 @@ static const int KOLISEO_API_VERSION_INT =
 /**
  * Defines current API version string.
  */
-static const char KOLISEO_API_VERSION_STRING[] = "0.6.6"; /**< Represents current version with MAJOR.MINOR.PATCH format.*/
+static const char KOLISEO_API_VERSION_STRING[] = "0.7.0"; /**< Represents current version with MAJOR.MINOR.PATCH format.*/
 
 /**
  * Returns current koliseo version as a string.
@@ -180,21 +195,29 @@ typedef struct KLS_Err_Handlers {
 #define KLS_DEFAULT_ERR_HANDLERS (KLS_Err_Handlers) { .OOM_handler = &KLS_OOM_default_handler_dbg__, .PTRDIFF_MAX_handler = &KLS_PTRDIFF_MAX_default_handler_dbg__, .ZEROCOUNT_handler = &KLS_ZEROCOUNT_default_handler_dbg__, }
 #endif // KOLISEO_HAS_LOCATE
 
-typedef void(KLS_hook_on_new)(struct Koliseo* kls); /**< Used to pass an extension handler for kls_new_alloc().*/
+typedef bool(KLS_hook_on_new)(struct Koliseo* kls); /**< Used to pass an extension handler for kls_new_alloc().*/
 
 typedef void(KLS_hook_on_free)(struct Koliseo* kls); /**< Used to pass an extension handler for kls_free().*/
 
-typedef void(KLS_hook_on_push)(struct Koliseo* kls, ptrdiff_t padding, const char* caller, void* user); /**< Used to pass an extension handler for kls_push().*/
+#ifndef KOLISEO_HAS_LOCATE
+typedef bool(KLS_hook_on_push)(struct Koliseo* kls, ptrdiff_t padding, const char* caller, void* user); /**< Used to pass an extension handler for kls_push().*/
+typedef bool(KLS_hook_on_repush_last)(struct Koliseo* kls, ptrdiff_t padding, const char* caller, void* user); /**< Used to pass an extension handler for kls_repush() when extending the last allocation (otherwise, the on_push handler fires).*/
+#else
+typedef bool(KLS_hook_on_push)(struct Koliseo* kls, ptrdiff_t padding, const char* caller, void* user, Koliseo_Loc loc); /**< Used to pass an extension handler for kls_push().*/
+typedef bool(KLS_hook_on_repush_last)(struct Koliseo* kls, ptrdiff_t padding, const char* caller, void* user, Koliseo_Loc loc); /**< Used to pass an extension handler for kls_repush() when extending the last allocation (otherwise, the on_push handler fires).*/
+#endif // KOLISEO_HAS_LOCATE
 
-typedef void(KLS_hook_on_repush_last)(struct Koliseo* kls, ptrdiff_t padding, const char* caller, void* user); /**< Used to pass an extension handler for kls_repush() when extending the last allocation (otherwise, the on_push handler fires).*/
+typedef bool(KLS_hook_on_temp_start)(struct Koliseo_Temp* t_kls); /**< Used to pass an extension handler for kls_temp_start().*/
 
-typedef void(KLS_hook_on_temp_start)(struct Koliseo_Temp* t_kls); /**< Used to pass an extension handler for kls_temp_start().*/
+typedef bool(KLS_hook_on_temp_free)(struct Koliseo_Temp* t_kls); /**< Used to pass an extension handler for kls_temp_end().*/
 
-typedef void(KLS_hook_on_temp_free)(struct Koliseo_Temp* t_kls); /**< Used to pass an extension handler for kls_temp_end().*/
-
-typedef void(KLS_hook_on_temp_push)(struct Koliseo_Temp* t_kls, ptrdiff_t padding, const char* caller, void* user); /**< Used to pass an extension handler for kls_temp_push().*/
-
-typedef void(KLS_hook_on_temp_repush_last)(struct Koliseo_Temp* t_kls, ptrdiff_t padding, const char* caller, void* user); /**< Used to pass an extension handler for kls_temp_repush() when extending the last allocation (otherwise, the on_temp_push handler fires).*/
+#ifndef KOLISEO_HAS_LOCATE
+typedef bool(KLS_hook_on_temp_push)(struct Koliseo_Temp* t_kls, ptrdiff_t padding, const char* caller, void* user); /**< Used to pass an extension handler for kls_temp_push().*/
+typedef bool(KLS_hook_on_temp_repush_last)(struct Koliseo_Temp* t_kls, ptrdiff_t padding, const char* caller, void* user); /**< Used to pass an extension handler for kls_temp_repush() when extending the last allocation (otherwise, the on_temp_push handler fires).*/
+#else
+typedef bool(KLS_hook_on_temp_push)(struct Koliseo_Temp* t_kls, ptrdiff_t padding, const char* caller, void* user, Koliseo_Loc loc); /**< Used to pass an extension handler for kls_temp_push().*/
+typedef bool(KLS_hook_on_temp_repush_last)(struct Koliseo_Temp* t_kls, ptrdiff_t padding, const char* caller, void* user, Koliseo_Loc loc); /**< Used to pass an extension handler for kls_temp_repush() when extending the last allocation (otherwise, the on_temp_push handler fires).*/
+#endif // KOLISEO_HAS_LOCATE
 
 typedef struct KLS_Hooks {
     KLS_hook_on_new* on_new_handler; /**< Used to pass custom new handler for kls_new_alloc calls.*/
@@ -231,19 +254,23 @@ typedef struct KLS_Hooks {
  * @see Koliseo
  */
 typedef struct KLS_Conf {
-    int collect_stats; /**< If set to 1, make the Koliseo collect performance stats.*/
+    bool collect_stats; /**< If set, make the Koliseo collect performance stats.*/
     int verbose_lvl; /**< If > 0, makes the Koliseo try to acquire kls_log_fp from kls_log_filepath.*/
     FILE *log_fp; /**< FILE pointer used by the Koliseo to print its kls_log() output.*/
     const char *log_filepath; /**< String representing the path to the Koliseo logfile.*/
-    int block_while_has_temp; /**< If set to 1, make the Koliseo reject push calls while it has an open Koliseo_Temp.*/
-    int allow_zerocount_push; /**< If set to 1, make the Koliseo accept push calls with a count of 0.*/
-    int growable; /**< If set to 1, make the Koliseo grow when a out of memory for a push call.*/
+    bool block_while_has_temp; /**< If set, make the Koliseo reject push calls while it has an open Koliseo_Temp.*/
+    bool allow_zerocount_push; /**< If set, make the Koliseo accept push calls with a count of 0.*/
+    bool growable; /**< If set, make the Koliseo grow when a out of memory for a push call. Not compatible with a non-owning Koliseo.*/
+    bool ignore_hook_failures; /**< If set, make the Koliseo ignore hook failures.*/
     KLS_Err_Handlers err_handlers; /**< Used to pass custom error handlers for push calls.*/
 } KLS_Conf;
 
-KLS_Conf kls_conf_init_handled(int collect_stats, int verbose_lvl, int block_while_has_temp, int allow_zerocount_push, int growable, FILE* log_fp, const char* log_filepath, KLS_Err_Handlers err_handlers);
+KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath, KLS_Err_Handlers err_handlers);
 
-KLS_Conf kls_conf_init(int collect_stats, int verbose_lvl, int block_while_has_temp, int allow_zerocount_push, int growable, FILE* log_fp, const char* log_filepath);
+KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath);
+
+KLS_Alloc_Strat kls_alloc_strat_buf(char* buf);
+KLS_Alloc_Strat kls_alloc_strat_func(KLS_Alloc_Func_Meta meta);
 
 void kls_dbg_features(void);
 
@@ -257,12 +284,6 @@ typedef struct KLS_Stats {
     int tot_pops; /**< Total POP calls done.*/
     int tot_temp_pops; /**< Total POP_T calls done.*/
     int tot_logcalls; /**< Total kls_log() calls done.*/
-#ifdef KLS_DEBUG_CORE
-    /**
-     * DEPRECATED: support for timing will be dropped in the next release.
-     */
-    double worst_pushcall_time;	/**< Longest time taken by a PUSH call.*/
-#endif
 } KLS_Stats;
 
 /**
@@ -283,33 +304,25 @@ extern KLS_Stats KLS_STATS_DEFAULT;
  * Defines a format string for KLS_Conf.
  * @see KLS_Conf_Arg()
  */
-#define KLS_Conf_Fmt "KLS_Conf { collect_stats: %i, verbose_lvl: %i, log_filepath: \"%s\", log_fp: %p, block_while_has_temp: %i, allow_zerocount_push: %i }"
+#define KLS_Conf_Fmt "KLS_Conf { collect_stats: %i, verbose_lvl: %i, log_filepath: \"%s\", log_fp: %p, block_while_has_temp: %i, allow_zerocount_push: %i, growable: %i, ignore_hook_failures: %i }"
 
 /**
  * Defines a format macro for KLS_Conf args.
  * @see KLS_Conf_Fmt
  */
-#define KLS_Conf_Arg(conf) (conf.collect_stats),(conf.verbose_lvl),(conf.log_filepath),(void*)(conf.log_fp),(conf.block_while_has_temp),(conf.allow_zerocount_push)
+#define KLS_Conf_Arg(conf) (conf.collect_stats),(conf.verbose_lvl),(conf.log_filepath),(void*)(conf.log_fp),(conf.block_while_has_temp),(conf.allow_zerocount_push),(conf.growable),(conf.ignore_hook_failures)
 
 /**
  * Defines a format string for KLS_Stats.
  * @see KLS_Stats_Arg()
  */
-#ifdef KLS_DEBUG_CORE
-#define KLS_Stats_Fmt "KLS_Stats { tot_pushes: %i, tot_pops: %i, tot_temp_pushes: %i, tot_temp_pops: %i, worst_push_time: %.7f }"
-#else
 #define KLS_Stats_Fmt "KLS_Stats { tot_pushes: %i, tot_pops: %i, tot_temp_pushes: %i, tot_temp_pops: %i }"
-#endif // KLS_DEBUG_CORE
 
 /**
  * Defines a format macro for KLS_Stats args.
  * @see KLS_Stats_Fmt
  */
-#ifdef KLS_DEBUG_CORE
-#define KLS_Stats_Arg(stats) (stats.tot_pushes),(stats.tot_pops),(stats.tot_temp_pushes),(stats.tot_temp_pops),(stats.worst_pushcall_time)
-#else
 #define KLS_Stats_Arg(stats) (stats.tot_pushes),(stats.tot_pops),(stats.tot_temp_pushes),(stats.tot_temp_pops)
-#endif // KLS_DEBUG_CORE
 
 /**
  * Represents the initialised arena allocator struct.
@@ -324,14 +337,13 @@ typedef struct Koliseo {
     ptrdiff_t size;	/**< Size of data field.*/
     ptrdiff_t offset;	  /**< Current position of memory pointer.*/
     ptrdiff_t prev_offset;     /**< Previous position of memory pointer.*/
-    int has_temp;     /**< When == 1, a Koliseo_Temp is currently active on this Koliseo.*/
+    bool has_temp;     /**< When set, a Koliseo_Temp is currently active on this Koliseo.*/
     KLS_Conf conf; /**< Contains flags to change the Koliseo behaviour.*/
     KLS_Stats stats; /**< Contains stats for Koliseo performance analysis.*/
     struct Koliseo_Temp *t_kls;	    /**< Points to related active Kolieo_Temp, when has_temp == 1.*/
     KLS_Hooks hooks;  /**< Contains handlers for extensions.*/
     void* extension_data; /**< Points to data for extensions.*/
-    size_t hooks_len; /**< Length for hooks and extension_data.*/
-    kls_free_func* free_func; /**< Points to the free function for the arena's backing memory.*/
+    KLS_Alloc_Strat alloc_strat; /**< Contains metadata about the allocation strategy for the arena's backing memory.*/
     struct Koliseo* next; /**< Points to the next Koliseo when conf.growable == 1.*/
 } Koliseo;
 
@@ -371,6 +383,7 @@ typedef struct Koliseo_Temp {
  */
 typedef enum KLS_Push_Error {
     KLS_PUSH_OK,
+    KLS_PUSH_NULL,
     KLS_PUSH_SIZE_LT1,
     KLS_PUSH_ALIGN_LT1,
     KLS_PUSH_ALIGN_NOT_POW2,
@@ -379,7 +392,46 @@ typedef enum KLS_Push_Error {
     KLS_PUSH_WITH_TEMP_ACTIVE,
     KLS_PUSH_PTRDIFF_MAX,
     KLS_PUSH_OOM,
+    KLS_PUSH_ERROR_TOTAL_ERRORS
 } KLS_Push_Error;
+
+/**
+ * Error strings for KLS_Push_Error.
+ */
+extern const char* kls_push_error_strings[KLS_PUSH_ERROR_TOTAL_ERRORS];
+
+const char* kls_push_error_to_string(KLS_Push_Error e);
+
+#ifdef KOLISEO_HAS_PUSH_ERRBUF
+#if defined(__cplusplus)
+#define KLS_THREAD_LOCAL thread_local
+#elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L) //We need C11
+#define KLS_THREAD_LOCAL _Thread_local
+#elif defined(__GNUC__) || defined(__clang__)
+#define KLS_THREAD_LOCAL __thread
+#elif defined(_MSC_VER)
+#define KLS_THREAD_LOCAL __declspec(thread)
+#else
+#ifndef KLS_DEFAULT_PUSH_ERRBUF
+#define KLS_DEFAULT_PUSH_ERRBUF NULL
+#endif // KLS_DEFAULT_PUSH_ERRBUF
+#endif // __STDC_VERSION__ && __STDC_VERSION__ >= 201112L //We need C11
+
+#ifndef KLS_DEFAULT_PUSH_ERRBUF
+#define KLS_USE_DEFAULT_PUSH_ERRBUF 1
+extern KLS_THREAD_LOCAL KLS_Push_Error kls__default_errbuf;
+KLS_Push_Error kls_last_error(void);
+const char* kls_last_error_to_string(void);
+#define KLS_DEFAULT_PUSH_ERRBUF &kls__default_errbuf
+#else
+#define KLS_USE_DEFAULT_PUSH_ERRBUF 0
+#endif // KLS_DEFAULT_PUSH_ERRBUF
+#else
+#define KLS_USE_DEFAULT_PUSH_ERRBUF 0
+#ifndef KLS_DEFAULT_PUSH_ERRBUF
+#define KLS_DEFAULT_PUSH_ERRBUF NULL
+#endif // KLS_DEFAULT_PUSH_ERRBUF
+#endif // KOLISEO_HAS_PUSH_ERRBUF
 
 /**
  * Defines the result for kls__advance() and kls__temp_advance().
@@ -393,19 +445,22 @@ typedef struct KLS_Push_Result {
 
 void kls_log(Koliseo * kls, const char *tag, const char *format, ...);
 ptrdiff_t kls_get_pos(const Koliseo * kls);
+ptrdiff_t kls_get_size(const Koliseo * kls);
+ptrdiff_t kls_get_available(const Koliseo * kls);
+bool kls_has_temp(const Koliseo * kls);
 
 #ifndef KOLISEO_HAS_LOCATE
-Koliseo *kls_new_alloc_ext(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Hooks ext_handlers, void* user);
+Koliseo *kls_new_alloc_ext(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Hooks ext_handlers, void* user);
 #else
-Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Hooks ext_handlers, void* user, Koliseo_Loc loc);
-#define kls_new_alloc_ext(size, alloc_func, free_func, ext_handlers, user) kls_new_alloc_ext_dbg((size), (alloc_func), (free_func), (ext_handlers), (user), KLS_HERE)
+Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Hooks ext_handlers, void* user, Koliseo_Loc loc);
+#define kls_new_alloc_ext(size, alloc_strat, ext_handlers, user) kls_new_alloc_ext_dbg((size), (alloc_strat), (ext_handlers), (user), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KOLISEO_HAS_LOCATE
-Koliseo *kls_new_alloc(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func);
+Koliseo *kls_new_alloc(ptrdiff_t size, KLS_Alloc_Strat alloc_strat);
 #else
-Koliseo *kls_new_alloc_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, Koliseo_Loc loc);
-#define kls_new_alloc(size, alloc_func, free_func) kls_new_alloc_dbg((size), (alloc_func), (free_func), KLS_HERE)
+Koliseo *kls_new_alloc_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, Koliseo_Loc loc);
+#define kls_new_alloc(size, alloc_strat) kls_new_alloc_dbg((size), (alloc_strat), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #if defined(KLS_DEFAULT_ALLOCF) != defined(KLS_DEFAULT_FREEF)
@@ -420,24 +475,35 @@ Koliseo *kls_new_alloc_dbg(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_f
 #define KLS_DEFAULT_FREEF free /**< Defines the default free function.*/
 #endif
 
+#ifndef KLS_DEFAULT_ALLOC_STRAT
+#define KLS_DEFAULT_ALLOC_STRAT (KLS_Alloc_Strat) { \
+        .mode = KLS_ALLOC_MODE_FUNC, \
+        .func = (KLS_Alloc_Func_Meta) { \
+            .alloc_func = KLS_DEFAULT_ALLOCF, \
+            .free_func = KLS_DEFAULT_FREEF, \
+            .owning = true, \
+        } \
+    }
+#endif // KLS_DEFAULT_ALLOC_STRAT
+
 Koliseo* kls_new(ptrdiff_t size);
 //bool kls_set_conf(Koliseo* kls, KLS_Conf conf);
-Koliseo *kls_new_conf_alloc_ext(ptrdiff_t size, KLS_Conf conf, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Hooks ext_handlers, void* user);
-Koliseo *kls_new_conf_alloc(ptrdiff_t size, KLS_Conf conf, kls_alloc_func alloc_func, kls_free_func kls_free_func);
+Koliseo *kls_new_conf_alloc_ext(ptrdiff_t size, KLS_Conf conf, KLS_Alloc_Strat alloc_strat, KLS_Hooks ext_handlers, void* user);
+Koliseo *kls_new_conf_alloc(ptrdiff_t size, KLS_Conf conf, KLS_Alloc_Strat alloc_strat);
 Koliseo *kls_new_conf_ext(ptrdiff_t size, KLS_Conf conf, KLS_Hooks ext_handlers, void* user);
 Koliseo *kls_new_conf(ptrdiff_t size, KLS_Conf conf);
 
-Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_path, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user);
-Koliseo *kls_new_traced_alloc_handled(ptrdiff_t size, const char *output_path, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Err_Handlers err_handlers);
+Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user);
+Koliseo *kls_new_traced_alloc_handled(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers);
 Koliseo *kls_new_traced_ext(ptrdiff_t size, const char *output_path, KLS_Hooks ext_handlers, void* user);
-Koliseo *kls_new_traced_alloc(ptrdiff_t size, const char *output_path, kls_alloc_func alloc_func, kls_free_func free_func);
+Koliseo *kls_new_traced_alloc(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat);
 Koliseo *kls_new_traced(ptrdiff_t size, const char* output_path);
 Koliseo *kls_new_traced_handled(ptrdiff_t size, const char* output_path, KLS_Err_Handlers err_handlers);
 
-Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user);
-Koliseo *kls_new_dbg_alloc_handled(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func, KLS_Err_Handlers err_handlers);
+Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user);
+Koliseo *kls_new_dbg_alloc_handled(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers);
 Koliseo *kls_new_dbg_ext(ptrdiff_t size, KLS_Hooks ext_handlers, void* user);
-Koliseo *kls_new_dbg_alloc(ptrdiff_t size, kls_alloc_func alloc_func, kls_free_func free_func);
+Koliseo *kls_new_dbg_alloc(ptrdiff_t size, KLS_Alloc_Strat alloc_strat);
 Koliseo *kls_new_dbg(ptrdiff_t size);
 Koliseo *kls_new_dbg_handled(ptrdiff_t size, KLS_Err_Handlers err_handlers);
 
@@ -475,21 +541,21 @@ KLS_Push_Error kls__check_available_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t 
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_push_zero(Koliseo * kls, ptrdiff_t size, ptrdiff_t align,
-                    ptrdiff_t count);
+                    ptrdiff_t count, KLS_Push_Error *error);
 #else
 void *kls_push_zero_dbg(Koliseo * kls, ptrdiff_t size, ptrdiff_t align,
-                        ptrdiff_t count, Koliseo_Loc loc);
+                        ptrdiff_t count, KLS_Push_Error *error, Koliseo_Loc loc);
 
-#define kls_push_zero(kls, size, align, count) kls_push_zero_dbg((kls), (size), (align), (count), KLS_HERE)
+#define kls_push_zero(kls, size, align, count, errbuf) kls_push_zero_dbg((kls), (size), (align), (count), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_push_zero_ext(Koliseo * kls, ptrdiff_t size, ptrdiff_t align,
-                        ptrdiff_t count);
+                        ptrdiff_t count, KLS_Push_Error *error);
 #else
 void *kls_push_zero_ext_dbg(Koliseo * kls, ptrdiff_t size, ptrdiff_t align,
-                            ptrdiff_t count, Koliseo_Loc loc);
-#define kls_push_zero_ext(kls, size, align, count) kls_push_zero_ext_dbg((kls), (size), (align), (count), KLS_HERE)
+                            ptrdiff_t count, KLS_Push_Error *error, Koliseo_Loc loc);
+#define kls_push_zero_ext(kls, size, align, count, errbuf) kls_push_zero_ext_dbg((kls), (size), (align), (count), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KOLISEO_HAS_LOCATE
@@ -510,100 +576,126 @@ bool kls_contains_pointer(const Koliseo *kls, const void *ptr);
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_repush(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
-                 ptrdiff_t old_count, ptrdiff_t new_count);
+                 ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error);
 #else
 void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
-                     ptrdiff_t old_count, ptrdiff_t new_count, Koliseo_Loc loc);
-#define kls_repush(kls, old, size, align, old_count, new_count) kls_repush_dbg((kls), (old), (size), (align), (old_count), (new_count), KLS_HERE)
+                     ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error, Koliseo_Loc loc);
+#define kls_repush(kls, old, size, align, old_count, new_count, errbuf) kls_repush_dbg((kls), (old), (size), (align), (old_count), (new_count), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_temp_repush(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdiff_t align,
-                      ptrdiff_t old_count, ptrdiff_t new_count);
+                      ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error);
 #else
 void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdiff_t align,
-                          ptrdiff_t old_count, ptrdiff_t new_count, Koliseo_Loc loc);
-#define kls_temp_repush(t_kls, old, size, align, old_count, new_count) kls_temp_repush_dbg((t_kls), (old), (size), (align), (old_count), (new_count), KLS_HERE)
+                          ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error, Koliseo_Loc loc);
+#define kls_temp_repush(t_kls, old, size, align, old_count, new_count, errbuf) kls_temp_repush_dbg((t_kls), (old), (size), (align), (old_count), (new_count), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
+
+#define KLS_PUSH_ARR_WITH_ERR(kls, type, count, errbuf) (type*)kls_push_zero_ext((kls), sizeof(type), KLS_ALIGNOF(type), (count), (errbuf))
 
 /**
  * Macro used to request memory for an array of type values from a Koliseo.
  */
-#define KLS_PUSH_ARR(kls, type, count) (type*)kls_push_zero_ext((kls), sizeof(type), KLS_ALIGNOF(type), (count))
+#define KLS_PUSH_ARR(kls, type, count) KLS_PUSH_ARR_WITH_ERR((kls), type, (count), KLS_DEFAULT_PUSH_ERRBUF)
 
 /**
  * Macro used to format a cstring into a Koliseo.
  */
 #define KLS_SPRINTF(kls, fmt, ...) kls_sprintf((kls), (fmt), __VA_ARGS__)
 
+#define KLS_PUSH_STR_WITH_ERR(kls, cstr, errbuf) KLS_PUSH_ARR_WITH_ERR((kls), char, strlen((cstr))+1, (errbuf))
+
 /**
  * Macro to request memory for a C string from a Koliseo.
  * Notably, you still need to memcpy() the wanted data to the returned pointer.
  * @see KLS_STRDUP()
  */
-#define KLS_PUSH_STR(kls, cstr) KLS_PUSH_ARR((kls), char, strlen((cstr))+1)
+#define KLS_PUSH_STR(kls, cstr) KLS_PUSH_STR_WITH_ERR((kls), (cstr), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_REPUSH_WITH_ERR(kls, old, type, old_count, new_count, errbuf) (type*)kls_repush((kls), (old), sizeof(type), KLS_ALIGNOF(type), (old_count), (new_count), (errbuf))
 
 /**
  * Macro used to repush memory for dinamic arrays from a Koliseo.
  */
-#define KLS_REPUSH(kls, old, type, old_count, new_count) (type*)kls_repush((kls), (old), sizeof(type), KLS_ALIGNOF(type), (old_count), (new_count))
+#define KLS_REPUSH(kls, old, type, old_count, new_count) KLS_REPUSH_WITH_ERR((kls), (old), type, (old_count), (new_count), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_REPUSH_T_WITH_ERR(t_kls, old, type, old_count, new_count, errbuf) (type*)kls_temp_repush((t_kls), (old), sizeof(type), KLS_ALIGNOF(type), (old_count), (new_count), (errbuf))
 
 /**
  * Macro used to repush memory for dinamic arrays from a Koliseo_Temp.
  */
-#define KLS_REPUSH_T(t_kls, old, type, old_count, new_count) (type*)kls_temp_repush((t_kls), (old), sizeof(type), KLS_ALIGNOF(type), (old_count), (new_count))
+#define KLS_REPUSH_T(t_kls, old, type, old_count, new_count) KLS_REPUSH_T_WITH_ERR((t_kls), (old), type, (old_count), (new_count), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_ARR_NAMED_WITH_ERR(kls, type, count, name, desc, errbuf) KLS_PUSH_ARR_WITH_ERR((kls),type,(count), (errbuf))
 
 /**
  * Macro used to request memory for an array of type values from a Koliseo, and assign a name and a description to the region item.
  */
-#define KLS_PUSH_ARR_NAMED(kls, type, count, name, desc) KLS_PUSH_ARR((kls),type,(count))
+#define KLS_PUSH_ARR_NAMED(kls, type, count, name, desc) KLS_PUSH_ARR_NAMED_WITH_ERR((kls),type,(count), (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_STR_NAMED_WITH_ERR(kls, cstr, name, desc, errbuf) KLS_PUSH_ARR_NAMED_WITH_ERR((kls), char, strlen((cstr))+1, (name), (desc), (errbuf))
 
 /**
  * Macro to request memory for a C string from a Koliseo, and assign a name and a description to the region item.
  * Notably, you still need to memcpy() the wanted data to the returned pointer.
  */
-#define KLS_PUSH_STR_NAMED(kls, cstr, name, desc) KLS_PUSH_ARR_NAMED((kls), char, strlen((cstr))+1, (name), (desc))
+#define KLS_PUSH_STR_NAMED(kls, cstr, name, desc) KLS_PUSH_STR_NAMED_WITH_ERR((kls), (cstr), (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_ARR_TYPED_WITH_ERR(kls, type, count, region_type, name, desc, errbuf) KLS_PUSH_ARR_WITH_ERR((kls),type,(count),(errbuf))
 
 /**
  * Macro used to request memory for an array of type values from a Koliseo, and assign a type, a name and a description to the region item.
  */
-#define KLS_PUSH_ARR_TYPED(kls, type, count, region_type, name, desc) KLS_PUSH_ARR((kls),type,(count))
+#define KLS_PUSH_ARR_TYPED(kls, type, count, region_type, name, desc) KLS_PUSH_ARR_TYPED_WITH_ERR((kls),type,(count), (region_type), (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_STR_TYPED_WITH_ERR(kls, cstr, region_type, name, desc, errbuf) KLS_PUSH_ARR_TYPED_WITH_ERR((kls), char, strlen((cstr))+1, (region_type), (name), (desc), (errbuf))
 
 /**
  * Macro to request memory for a C string from a Koliseo, and assign a type, a name and a description to the region item.
  * Notably, you still need to memcpy() the wanted data to the returned pointer.
  */
-#define KLS_PUSH_STR_TYPED(kls, cstr, region_type, name, desc) KLS_PUSH_ARR_TYPED((kls), char, strlen((cstr))+1, (region_type), (name), (desc))
+#define KLS_PUSH_STR_TYPED(kls, cstr, region_type, name, desc) KLS_PUSH_STR_TYPED_WITH_ERR((kls), (cstr), (region_type), (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_WITH_ERR(kls, type, errbuf) KLS_PUSH_ARR_WITH_ERR((kls), type, 1, (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo.
  */
-#define KLS_PUSH(kls, type) KLS_PUSH_ARR((kls), type, 1)
+#define KLS_PUSH(kls, type) KLS_PUSH_WITH_ERR((kls), type, KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_NAMED_WITH_ERR(kls, type, name, desc, errbuf) KLS_PUSH_ARR_NAMED_WITH_ERR((kls), type, 1, (name), (desc), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo, and assign a name and a description to the region item.
  */
-#define KLS_PUSH_NAMED(kls, type, name, desc) KLS_PUSH_ARR_NAMED((kls), type, 1, (name), (desc))
+#define KLS_PUSH_NAMED(kls, type, name, desc) KLS_PUSH_NAMED_WITH_ERR((kls), type, (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_EX_WITH_ERR(kls, type, name, errbuf) KLS_PUSH_NAMED_WITH_ERR((kls), type, (name), STRINGIFY(type), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo, and assign a name to the region item.
  * The description field is automatically filled with the stringized passed type.
  */
-#define KLS_PUSH_EX(kls, type, name) KLS_PUSH_NAMED((kls), type, (name), STRINGIFY(type))
+#define KLS_PUSH_EX(kls, type, name) KLS_PUSH_EX_WITH_ERR((kls), type, (name), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_TYPED_WITH_ERR(kls, type, region_type, name, desc, errbuf) KLS_PUSH_ARR_TYPED_WITH_ERR((kls), type, 1, (region_type), (name), (desc), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo, and assign a a type, a name and a description to the region item.
  */
-#define KLS_PUSH_TYPED(kls, type, region_type, name, desc) KLS_PUSH_ARR_TYPED((kls), type, 1, (region_type), (name), (desc))
+#define KLS_PUSH_TYPED(kls, type, region_type, name, desc) KLS_PUSH_TYPED_WITH_ERR((kls), type, (region_type), (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_TYPED_EX_WITH_ERR(kls, type, region_type, name, errbuf) KLS_PUSH_TYPED_WITH_ERR((kls), type, (region_type), (name), STRINGIFY(type), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo, and assign a type and a name to the region item.
  * The description field is automatically filled with the stringized passed type.
  */
-#define KLS_PUSH_TYPED_EX(kls, type, region_type, name) KLS_PUSH_TYPED((kls), type, (region_type), (name), STRINGIFY(type))
+#define KLS_PUSH_TYPED_EX(kls, type, region_type, name) KLS_PUSH_TYPED_EX_WITH_ERR((kls), type, (region_type), (name), KLS_DEFAULT_PUSH_ERRBUF)
 
-void kls_clear(Koliseo * kls);
-void kls_free(Koliseo * kls);
+bool kls_clear(Koliseo * kls);
+bool kls_free(Koliseo * kls);
 void print_kls_2file(FILE * fp, const Koliseo * kls);
 void print_dbg_kls(const Koliseo * kls);
 void kls_formatSize(size_t size, char *outputBuffer, size_t bufferSize);
@@ -615,15 +707,15 @@ Koliseo_Temp *kls_temp_start_dbg(Koliseo * kls, Koliseo_Loc loc);
 #define kls_temp_start(kls) kls_temp_start_dbg((kls), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 //bool kls_temp_set_conf(Koliseo_Temp* t_kls, KLS_Temp_Conf conf);
-void kls_temp_end(Koliseo_Temp * tmp_kls);
+bool kls_temp_end(Koliseo_Temp * tmp_kls);
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_temp_push_zero_ext(Koliseo_Temp * t_kls, ptrdiff_t size,
-                             ptrdiff_t align, ptrdiff_t count);
+                             ptrdiff_t align, ptrdiff_t count, KLS_Push_Error *error);
 #else
 void *kls_temp_push_zero_ext_dbg(Koliseo_Temp * t_kls, ptrdiff_t size,
-                                 ptrdiff_t align, ptrdiff_t count, Koliseo_Loc loc);
-#define kls_temp_push_zero_ext(t_kls, size, align, count) kls_temp_push_zero_ext_dbg((t_kls), (size), (align), (count), KLS_HERE)
+                                 ptrdiff_t align, ptrdiff_t count, KLS_Push_Error *error, Koliseo_Loc loc);
+#define kls_temp_push_zero_ext(t_kls, size, align, count, errbuf) kls_temp_push_zero_ext_dbg((t_kls), (size), (align), (count), (errbuf), KLS_HERE)
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KOLISEO_HAS_LOCATE
@@ -643,71 +735,93 @@ char* kls_temp_sprintf_dbg(Koliseo_Temp* kls_t, Koliseo_Loc loc, const char* fmt
 void print_temp_kls_2file(FILE * fp, const Koliseo_Temp * t_kls);
 void print_dbg_temp_kls(const Koliseo_Temp * t_kls);
 
+#define KLS_PUSH_ARR_T_WITH_ERR(kls_temp, type, count, errbuf) (type*)kls_temp_push_zero_ext((kls_temp), sizeof(type), KLS_ALIGNOF(type), (count), (errbuf))
+
 /**
  * Macro used to request memory for an array of type values from a Koliseo_Temp.
  */
-#define KLS_PUSH_ARR_T(kls_temp, type, count) (type*)kls_temp_push_zero_ext((kls_temp), sizeof(type), KLS_ALIGNOF(type), (count))
+#define KLS_PUSH_ARR_T(kls_temp, type, count) KLS_PUSH_ARR_T_WITH_ERR((kls_temp), type, (count), KLS_DEFAULT_PUSH_ERRBUF)
 
 /**
  * Macro used to format a cstring into a Koliseo_Temp.
  */
 #define KLS_SPRINTF_T(kls_temp, fmt, ...) kls_temp_sprintf((kls_temp), (fmt), __VA_ARGS__)
 
+#define KLS_PUSH_STR_T_WITH_ERR(kls_temp, cstr, errbuf) KLS_PUSH_ARR_T_WITH_ERR((kls_temp), char, strlen((cstr))+1, (errbuf))
+
 /**
  * Macro to request memory for a C string from a Koliseo_Temp.
  * Notably, you still need to memcpy() the wanted data to the returned pointer.
  * @see KLS_STRDUP_T()
  */
-#define KLS_PUSH_STR_T(kls_temp, cstr) KLS_PUSH_ARR_T((kls_temp), char, strlen((cstr))+1)
+#define KLS_PUSH_STR_T(kls_temp, cstr) KLS_PUSH_STR_T_WITH_ERR((kls_temp), (cstr), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_ARR_T_NAMED_WITH_ERR(kls_temp, type, count, name, desc, errbuf) KLS_PUSH_ARR_T_WITH_ERR((kls_temp),type,(count),(errbuf))
 
 /**
  * Macro used to request memory for an array of type values from a Koliseo_Temp, and assign a name and a description to the region item.
  */
-#define KLS_PUSH_ARR_T_NAMED(kls_temp, type, count, name, desc) KLS_PUSH_ARR_T((kls_temp),type,(count))
+#define KLS_PUSH_ARR_T_NAMED(kls_temp, type, count, name, desc) KLS_PUSH_ARR_T_NAMED((kls_temp),type,(count), (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_STR_T_NAMED_WITH_ERR(kls_temp, cstr, name, desc, errbuf) KLS_PUSH_ARR_T_NAMED_WITH_ERR((kls_temp), char, strlen((cstr))+1, (name), (desc), (errbuf))
 
 /**
  * Macro to request memory for a C string from a Koliseo_Temp, and assign a name and a description to the region item.
  * Notably, you still need to memcpy() the wanted data to the returned pointer.
  */
-#define KLS_PUSH_STR_T_NAMED(kls_temp, cstr, name, desc) KLS_PUSH_ARR_T_NAMED((kls_temp), char, strlen((cstr))+1, (name), (desc))
+#define KLS_PUSH_STR_T_NAMED(kls_temp, cstr, name, desc) KLS_PUSH_STR_T_NAMED_WITH_ERR((kls_temp), (cstr), (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_ARR_T_TYPED_WITH_ERR(kls_temp, type, count, region_type, name, desc, errbuf) KLS_PUSH_ARR_T_WITH_ERR((kls_temp),type,(count),(errbuf))
 
 /**
  * Macro used to request memory for an array of type values from a Koliseo_Temp, and assign a type, a name and a description to the region item.
  */
-#define KLS_PUSH_ARR_T_TYPED(kls_temp, type, count, region_type, name, desc) KLS_PUSH_ARR_T((kls_temp),type,(count))
+#define KLS_PUSH_ARR_T_TYPED(kls_temp, type, count, region_type, name, desc) KLS_PUSH_ARR_T_TYPED_WITH_ERR((kls_temp),type,(count), (region_type), (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_STR_T_TYPED_WITH_ERR(kls_temp, cstr, region_type, name, desc, errbuf) KLS_PUSH_ARR_T_TYPED_WITH_ERR((kls_temp), char, strlen((cstr))+1, (region_type), (name), (desc), (errbuf))
 
 /**
  * Macro to request memory for a C string from a Koliseo_Temp, and assign a type, a name and a description to the region item.
  * Notably, you still need to memcpy() the wanted data to the returned pointer.
  */
-#define KLS_PUSH_STR_T_TYPED(kls_temp, cstr, region_type, name, desc) KLS_PUSH_ARR_T_TYPED((kls_temp), char, strlen((cstr))+1, (region_type), (name), (desc))
+#define KLS_PUSH_STR_T_TYPED(kls_temp, cstr, region_type, name, desc) KLS_PUSH_STR_T_TYPED_WITH_ERR((kls_temp), (cstr), (region_type), (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_T_WITH_ERR(kls_temp, type, errbuf) KLS_PUSH_ARR_T_WITH_ERR((kls_temp), type, 1, (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo_Temp.
  */
-#define KLS_PUSH_T(kls_temp, type) KLS_PUSH_ARR_T((kls_temp), type, 1)
+#define KLS_PUSH_T(kls_temp, type) KLS_PUSH_T_WITH_ERR((kls_temp), type, KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_T_NAMED_WITH_ERR(kls_temp, type, name, desc, errbuf) KLS_PUSH_ARR_T_NAMED_WITH_ERR((kls_temp), type, 1, (name), (desc), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo_Temp, and assign a name and a description to the region item.
  */
-#define KLS_PUSH_T_NAMED(kls_temp, type, name, desc) KLS_PUSH_ARR_T_NAMED((kls_temp), type, 1, (name), (desc))
+#define KLS_PUSH_T_NAMED(kls_temp, type, name, desc) KLS_PUSH_T_NAMED_WITH_ERR((kls_temp), type, (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_T_EX_WITH_ERR(kls_temp, type, name, errbuf) KLS_PUSH_T_NAMED_WITH_ERR((kls_temp), type, (name), STRINGIFY(type), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo_Temp, and assign a name to the region item.
  * The description field is automatically filled with the stringized passed type.
  */
-#define KLS_PUSH_T_EX(kls_temp, type, name) KLS_PUSH_T_NAMED((kls_temp), type, (name), STRINGIFY(type))
+#define KLS_PUSH_T_EX(kls_temp, type, name) KLS_PUSH_T_EX_WITH_ERR((kls_temp), type, (name), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_T_TYPED_WITH_ERR(kls_temp, type, region_type, name, desc, errbuf) KLS_PUSH_ARR_T_TYPED_WITH_ERR((kls_temp), type, 1, (region_type), (name), (desc), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo_Temp, and assign a type, a name and a description to the region item.
  */
-#define KLS_PUSH_T_TYPED(kls_temp, type, region_type, name, desc) KLS_PUSH_ARR_T_TYPED((kls_temp), type, 1, (region_type), (name), (desc))
+#define KLS_PUSH_T_TYPED(kls_temp, type, region_type, name, desc) KLS_PUSH_T_TYPED_WITH_ERR((kls_temp), type, (region_type), (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
+
+#define KLS_PUSH_T_TYPED_EX_WITH_ERR(kls_temp, type, region_type, name, errbuf) KLS_PUSH_T_TYPED_WITH_ERR((kls_temp), type, (region_type), (name), STRINFIGY(type), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo_Temp, and assign a type and a name to the region item.
  * The description field is automatically filled with the stringized passed type.
  */
-#define KLS_PUSH_T_TYPED_EX(kls_temp, type, region_type, name) KLS_PUSH_T_TYPED((kls_temp), type, (region_type), (name), STRINFIGY(type))
+#define KLS_PUSH_T_TYPED_EX(kls_temp, type, region_type, name) KLS_PUSH_T_TYPED_EX_WITH_ERR((kls_temp), type, (region_type), (name), KLS_DEFAULT_PUSH_ERRBUF)
 
 #ifdef KOLISEO_HAS_EXPER
 
