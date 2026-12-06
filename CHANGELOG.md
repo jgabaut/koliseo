@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.7.1] - Unreleased
+## [0.7.1] - 2026-12-10
 
 ### Added
 
@@ -12,6 +12,7 @@
 - Add `KLS_PARANOID`
   - When defined, permits a bottom program termination: `KLS_PANIC`
   - Also turns on transitory `KLS_OPTIONAL_PANIC` for repush errors
+    - Properly handling repush errors requires breaking changes
 
 ### Changed
 
