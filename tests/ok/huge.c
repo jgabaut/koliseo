@@ -22,6 +22,7 @@ int main(void) {
         1,
         &error
     );
+    fprintf(stderr, "%s\n", kls_push_error_to_string(error));
     kls_free(k);
     return 0;
 }
