@@ -1955,6 +1955,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
                 KLS_Loc_Arg(loc),
                 __func__);
 #endif // KOLISEO_HAS_LOCATE
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (!kls_contains_pointer(kls, old)) {
@@ -1962,6 +1963,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
                 "[KLS] %s(): pointer %p does not belong to this Koliseo.\n",
                 __func__,
                 old);
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (old_count < 0) {
@@ -1977,6 +1979,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
                 __func__,
                 old_count);
 #endif // KOLISEO_HAS_LOCATE
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (new_count < 0) {
@@ -1992,6 +1995,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
                 __func__,
                 new_count);
 #endif // KOLISEO_HAS_LOCATE
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (size < 1) {
@@ -2007,6 +2011,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
                 __func__,
                 size);
 #endif // KOLISEO_HAS_LOCATE
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (align < 1) {
@@ -2022,6 +2027,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
                 __func__,
                 align);
 #endif // KOLISEO_HAS_LOCATE
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (! ((align & (align - 1)) == 0)) {
@@ -2037,19 +2043,27 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
                 __func__,
                 align);
 #endif // KOLISEO_HAS_LOCATE
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (kls->has_temp && kls->conf.block_while_has_temp) {
         fprintf(stderr, "%s(): kls has an active temp\n", __func__);
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (old_count >= new_count) return old;
 
     ptrdiff_t growth = new_count - old_count;
 
-    if ((size_t)old_count > SIZE_MAX / (size_t)size) return NULL;
+    if ((size_t)old_count > SIZE_MAX / (size_t)size) {
+        KLS_OPTIONAL_PANIC();
+        return NULL;
+    }
 
-    if ((size_t)new_count > SIZE_MAX / (size_t)size) return NULL;
+    if ((size_t)new_count > SIZE_MAX / (size_t)size) {
+        KLS_OPTIONAL_PANIC();
+        return NULL;
+    }
 
     size_t old_size = (size_t)old_count * (size_t)size;
     size_t new_size = (size_t)new_count * (size_t)size;
@@ -2090,7 +2104,10 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
             if (res.error != KLS_PUSH_OK && error) *error = res.error;
             void* p = kls__handle_push_result_dbg(current, res, size, align, growth, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
-            if (!p) return NULL;
+            if (!p) {
+                KLS_OPTIONAL_PANIC();
+                return NULL;
+            }
             size_t added_size = new_size - old_size;
             //Zero new area
             memset(p, 0, added_size);
@@ -2114,7 +2131,10 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
 #else
                 if (!current->hooks.on_repush_last_handler(current, padding, __func__, NULL, loc)) {
 #endif
-                    if (!current->conf.ignore_hook_failures) return NULL;
+                    if (!current->conf.ignore_hook_failures) {
+                        KLS_OPTIONAL_PANIC();
+                        return NULL;
+                    }
                 }
             }
         } else {
@@ -2122,10 +2142,12 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
             if (current->conf.growable) {
                 new_ptr = kls_push_zero_ext(kls, size, align, new_count, error);
                 if (!new_ptr) {
+                    KLS_OPTIONAL_PANIC();
                     return NULL;
                 }
                 memcpy(new_ptr, old, old_size);
             } else {
+                KLS_OPTIONAL_PANIC();
                 return NULL;
             }
         }
@@ -2136,6 +2158,9 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
         new_ptr = kls_push_zero_ext(kls, size, align, new_count, error);
         if (new_ptr && old_size > 0) {
             memcpy(new_ptr, old, old_size);
+        }
+        if (!new_ptr) {
+            KLS_OPTIONAL_PANIC();
         }
     }
     return new_ptr;
@@ -2172,6 +2197,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
                 KLS_Loc_Arg(loc),
                 __func__);
 #endif // KOLISEO_HAS_LOCATE
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (!kls_contains_pointer(t_kls->kls, old)) {
@@ -2179,6 +2205,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
                 "[KLS] %s(): pointer %p does not belong to this Koliseo.\n",
                 __func__,
                 old);
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (old_count < 0) {
@@ -2194,6 +2221,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
                 __func__,
                 old_count);
 #endif // KOLISEO_HAS_LOCATE
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (new_count < 0) {
@@ -2209,6 +2237,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
                 __func__,
                 new_count);
 #endif // KOLISEO_HAS_LOCATE
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (size < 1) {
@@ -2224,6 +2253,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
                 __func__,
                 size);
 #endif // KOLISEO_HAS_LOCATE
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (align < 1) {
@@ -2239,6 +2269,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
                 __func__,
                 align);
 #endif // KOLISEO_HAS_LOCATE
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
     if (! ((align & (align - 1)) == 0)) {
@@ -2254,6 +2285,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
                 __func__,
                 align);
 #endif // KOLISEO_HAS_LOCATE
+        KLS_OPTIONAL_PANIC();
         return NULL;
     }
 
@@ -2261,9 +2293,15 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
 
     ptrdiff_t growth = new_count - old_count;
 
-    if ((size_t)old_count > SIZE_MAX / (size_t)size) return NULL;
+    if ((size_t)old_count > SIZE_MAX / (size_t)size) {
+        KLS_OPTIONAL_PANIC();
+        return NULL;
+    }
 
-    if ((size_t)new_count > SIZE_MAX / (size_t)size) return NULL;
+    if ((size_t)new_count > SIZE_MAX / (size_t)size) {
+        KLS_OPTIONAL_PANIC();
+        return NULL;
+    }
 
     size_t old_size = (size_t)old_count * (size_t)size;
     size_t new_size = (size_t)new_count * (size_t)size;
@@ -2302,7 +2340,10 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
             if (res.error != KLS_PUSH_OK && error) *error = res.error;
             void* p = kls__handle_push_result_dbg(current, res, size, align, growth, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
-            if (!p) return NULL;
+            if (!p) {
+                KLS_OPTIONAL_PANIC();
+                return NULL;
+            }
             size_t added_size = new_size - old_size;
             //Zero new area
             memset(p, 0, added_size);
@@ -2326,7 +2367,10 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
 #else
                 if (!current->hooks.on_temp_repush_last_handler(t_kls, padding, __func__, NULL, loc)) {
 #endif // KOLISEO_HAS_LOCATE
-                    if (!current->conf.ignore_hook_failures) return NULL;
+                    if (!current->conf.ignore_hook_failures) {
+                        KLS_OPTIONAL_PANIC();
+                        return NULL;
+                    }
                 }
             }
         } else {
@@ -2334,10 +2378,12 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
             if (current->conf.growable) {
                 new_ptr = kls_temp_push_zero_ext(t_kls, size, align, new_count, error);
                 if (!new_ptr) {
+                    KLS_OPTIONAL_PANIC();
                     return NULL;
                 }
                 memcpy(new_ptr, old, old_size);
             } else {
+                KLS_OPTIONAL_PANIC();
                 return NULL;
             }
         }
@@ -2348,6 +2394,9 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
         new_ptr = kls_temp_push_zero_ext(t_kls, size, align, new_count, error);
         if (new_ptr && old_size > 0) {
             memcpy(new_ptr, old, old_size);
+        }
+        if (!new_ptr) {
+            KLS_OPTIONAL_PANIC();
         }
     }
     return new_ptr;

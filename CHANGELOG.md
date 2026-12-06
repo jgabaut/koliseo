@@ -11,6 +11,7 @@
     - Internal handler calls the legacy OOM, PTRDIFF_MAX, ZEROCOUNT handlers when appropriate
 - Add `KLS_PARANOID`
   - When defined, permits a bottom program termination: `KLS_PANIC`
+  - Also turns on transitory `KLS_OPTIONAL_PANIC` for repush errors
 
 ### Changed
 

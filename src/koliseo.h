@@ -164,6 +164,7 @@ typedef enum KLS_Push_Error {
 
 #ifdef KLS_PARANOID
 #define KLS_PANIC() abort()
+#define KLS_OPTIONAL_PANIC() KLS_PANIC()
 #else
 #ifndef KLS_PANIC
 // Brave user wants to handle all NULL returns
@@ -176,6 +177,7 @@ typedef enum KLS_Push_Error {
 #endif // #warning
 // We don't have #warning and can't notify at compile time
 #endif // KLS_PANIC
+#define KLS_OPTIONAL_PANIC() ((void)0)
 #endif // KLS_PARANOID
 
 #ifndef KOLISEO_HAS_LOCATE
