@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.0] - Unreleased
+
+### Changed
+
+- Drop `KLS_Err_Handlers`
+  - Now `KLS_Conf` has a `push_err_handler` field, compatible with `bridge_handler` from `0.7`
+- Refactor `new` function API to take `KLS_Push_Err_Handler*`
+- Expand `KLS_Push_Error` to include errors specific to `repush` calls
+  - Now `repush` calls also try calling a custom error handler if wanted, then go to `KLS_PANIC`
+- Drop `templates/kls_pit.h`
+- Drop transitory `KLS_OPTIONAL_PANIC`
+
 ## [0.7.1] - 2026-12-10
 
 ### Added
