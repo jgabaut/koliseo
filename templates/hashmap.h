@@ -128,7 +128,7 @@ HASHMAP_new(Koliseo* kls, size_t bucket_count);
 
 HASHMAP_LINKAGE
 bool
-HASHMAP_push(HASHMAP_NAME* map, const char* key, HASHMAP_T* value);
+HASHMAP_push(HASHMAP_NAME* map, const char* key, HASHMAP_T* value, bool* collision);
 
 HASHMAP_LINKAGE
 HASHMAP_T*
@@ -222,7 +222,7 @@ HASHMAP_NAME *HASHMAP_new(Koliseo* kls, size_t bucket_count)
     return map;
 }
 
-bool HASHMAP_push(HASHMAP_NAME *map, const char *key, HASHMAP_T *value)
+bool HASHMAP_push(HASHMAP_NAME *map, const char *key, HASHMAP_T *value, bool *collision)
 {
     if (map->bucket_count <= 0) return false;
     uint64_t h = HASHMAP_hash_str(key, strlen(key));
@@ -233,7 +233,8 @@ bool HASHMAP_push(HASHMAP_NAME *map, const char *key, HASHMAP_T *value)
         // Collision
         if (strcmp(node->items[i].key, key) == 0) {
             node->items[i].value = value; // Replace
-            return false;
+            if (collision) *collision = true;
+            return true;
         }
     }
     Koliseo* kls = node->allocator.kls;
@@ -243,7 +244,9 @@ bool HASHMAP_push(HASHMAP_NAME *map, const char *key, HASHMAP_T *value)
         .key = key_dup,
         .value = value,
     };
-    HASHMAP_DA_IMPL(push)(node, new);
+    if (!HASHMAP_DA_IMPL(push)(node, new)) {
+        return false;
+    }
     map->buckets[index] = node;
     return true;
 }

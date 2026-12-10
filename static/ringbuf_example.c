@@ -5,11 +5,28 @@
 int main(int argc, char** argv)
 {
     Koliseo* kls = kls_new_dbg(KLS_DEFAULT_SIZE);
+    if (!kls) return 1;
     ringbuf_int* rb = ringbuf_int_init(kls, 4);
-    ringbuf_int_push(rb, 1);
-    ringbuf_int_push(rb, 2);
-    ringbuf_int_push(rb, 3);
-    ringbuf_int_push(rb, 4);
+    if (!rb) {
+        kls_free(kls);
+        return 1;
+    }
+    if (!ringbuf_int_push(rb, 1)) {
+        kls_free(kls);
+        return 1;
+    }
+    if (!ringbuf_int_push(rb, 2)) {
+        kls_free(kls);
+        return 1;
+    }
+    if (!ringbuf_int_push(rb, 3)) {
+        kls_free(kls);
+        return 1;
+    }
+    if (!ringbuf_int_push(rb, 4)) {
+        kls_free(kls);
+        return 1;
+    }
     // Ringbuf is now full
     for (size_t i = 0; i < 4; i++) {
         bool get_res = false;
