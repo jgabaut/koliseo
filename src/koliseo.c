@@ -519,7 +519,10 @@ void* kls__handle_push_result(Koliseo* kls, KLS_Push_Result r, ptrdiff_t size, p
 void* kls__handle_push_result_dbg(Koliseo* kls, KLS_Push_Result r, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, ptrdiff_t padding, const char* caller_name, Koliseo_Loc loc)
 #endif
 {
-    if (!kls) return NULL;
+    if (!kls) {
+        KLS_PANIC();
+        return NULL;
+    }
     Koliseo* current = kls;
     while (current->next != NULL) {
         current = current->next;
@@ -1544,7 +1547,10 @@ void *kls_push_zero_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
     if (res.error != KLS_PUSH_OK && error) *error = res.error;
     void* p = kls__handle_push_result_dbg(kls, res, size, align, count, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
-    if (!p) return NULL;
+    if (!p) {
+        KLS_PANIC();
+        return NULL;
+    }
     //Zero new area
     memset(p, 0, size * count);
     return p;
@@ -1581,7 +1587,10 @@ void *kls_push_zero_ext_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
     if (res.error != KLS_PUSH_OK && error) *error = res.error;
     void* p = kls__handle_push_result_dbg(kls, res, size, align, count, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
-    if (!p) return NULL;
+    if (!p) {
+        KLS_PANIC();
+        return NULL;
+    }
     //Zero new area
     memset(p, 0, size * count);
 
@@ -1614,7 +1623,10 @@ void *kls_push_zero_ext_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
         if (!current->hooks.on_push_handler(current, padding, __func__, NULL, loc)) {
 #endif // KOLISEO_HAS_LOCATE
             fprintf(stderr, "[ERROR]    [%s()]:  on_push handler failed.\n", __func__);
-            if (!current->conf.ignore_hook_failures) return NULL;
+            if (!current->conf.ignore_hook_failures) {
+                KLS_PANIC();
+                return NULL;
+            }
         }
     }
     return p;
@@ -1700,7 +1712,10 @@ void *kls_temp_push_zero_ext_dbg(Koliseo_Temp *t_kls, ptrdiff_t size,
     if (res.error != KLS_PUSH_OK && error) *error = res.error;
     void* p = kls__handle_push_result_dbg(current, res, size, align, count, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
-    if (!p) return NULL;
+    if (!p) {
+        KLS_PANIC();
+        return NULL;
+    }
     //Zero new area
     memset(p, 0, size * count);
 
@@ -1712,7 +1727,10 @@ void *kls_temp_push_zero_ext_dbg(Koliseo_Temp *t_kls, ptrdiff_t size,
         if (!current->hooks.on_temp_push_handler(t_kls, padding, __func__, NULL, loc)) {
 #endif
             fprintf(stderr, "[ERROR]     [%s()]:  on_temp_push handler failed.\n", __func__);
-            if (!current->conf.ignore_hook_failures) return NULL;
+            if (!current->conf.ignore_hook_failures) {
+                KLS_PANIC();
+                return NULL;
+            }
         }
     }
     return p;
