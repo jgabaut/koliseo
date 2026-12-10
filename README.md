@@ -12,6 +12,7 @@
   + [Extra features](#extra_features)
     + [Debug](#extra_debug)
     + [Thread-local push error buffer](#extra_push_errbuf)
+    + [Optional abort](#extra_paranoid)
     + [Locate](#extra_locate)
     + [Gulp](#extra_gulp)
     + [Region](#extra_region)
@@ -174,6 +175,7 @@ int main(void)
     - By default, enabling debug this way also adds `-DKLS_SETCONF_DEBUG` to the demo build. This preproc guard lets you really debug kls initialisation, by printing logs from inside `kls_set_conf()`.
   - Run `./configure --enable-locate` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_LOCATE` flag.
   - Run `./configure --enable-push-errbuf` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_DEFAULT_PUSH_ERRBUF` flag.
+  - Run `./configure --enable-paranoid` to setup the `Makefile` appropriately and build with `-DKLS_PARANOID` flag.
   - Run `./configure --enable-region` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_REGION` flag. :construction: (After 0.5, this is no longer relevant) :construction:
   - Run `./configure --enable-gulp` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_GULP` flag. :construction: (After 0.5, this is no longer relevant) :construction:
   - Run `./configure --enable-exper` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_EXPER` flag.
@@ -198,8 +200,12 @@ int main(void)
 
 ### Thread-local push error buffer <a name = "extra_push_errbuf"></a>
 
-  Thread-local buffer for last push error (`errno`-like)
-  On builds missing support for `thread_local`, `KLS_HAS_DEFAULT_PUSH_ERRBUF` is defined as `0`
+  Thread-local buffer for last push error (`errno`-like).
+  On builds missing support for `thread_local`, `KLS_HAS_DEFAULT_PUSH_ERRBUF` is defined as `0`.
+
+### Optional abort <a name = "extra_paranoid"></a>
+
+  Optional `abort()` just before returning `NULL` from a `push`/`repush` call.
 
 ### Locate <a name = "extra_locate"></a>
 
@@ -273,22 +279,23 @@ int main(void)
 
 ## Error handling <a name = "errors"></a>
 
-  You can set custom error handlers to override the default behaviour:
+  You can set a custom error handler to override the default behaviour:
 
 ```c
-typedef struct KLS_Err_Handlers {
-    KLS_OOM_Handler* OOM_handler; /**< Pointer to handler for Out-Of-Memory errors in push calls.*/
-    KLS_PTRDIFF_MAX_Handler* PTRDIFF_MAX_handler; /**< Pointer to handler for count > (PTRDIFF_MAX / size) errors in push calls.*/
-    KLS_ZEROCOUNT_Handler* ZEROCOUNT_handler; /**< Pointer to handler for zero-count errors in push calls.*/
-} KLS_Err_Handlers;
+#ifndef KOLISEO_HAS_LOCATE
+typedef void(KLS_Push_Err_Handler)(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, KLS_Push_Error error, const char* caller_name); /**< Used to pass an error handler for push call error.*/
+#else
+typedef void(KLS_Push_Err_Handler)(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, KLS_Push_Error error, const char* caller_name, Koliseo_Loc loc); /**< Used to pass an error handler for push call error.*/
+#endif
+
 typedef struct KLS_Conf {
     // [More fields...]
-    KLS_Err_Handlers err_handlers; /**< Used to pass custom error handlers for push calls.*/
+    KLS_Push_Err_Handler* push_err_handler; /**< Used to pass custom error handler for push calls.*/
 } KLS_Conf;
 ```
 
-  Default handlers print a notice to `stderr` and call `exit()`.
-  Some errors (e.g. invalid size or align) do not support custom handling as of now, instead causing push calls to return `NULL`.
+  Default handler prints a notice to `stderr`.
+  If you want the library to also call `abort()` by default when a push/repush call would return `NULL`, build with [`KLS_PARANOID`](#extra_paranoid).
 
 ## Extensions <a name = "extensions"></a>
 
