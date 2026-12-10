@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.7.1] - 2026-12-10
+
+### Added
+
+- Add `KLS_Push_Err_Handler`
+  - From next version, this will be the main way of doing custom error handling
+  - Currently, a non-breaking bridge implementation has it inside `KLS_Err_Handlers`
+  - If you don't set it explicitly, usage will be compatible with previous versions
+    - Internal handler calls the legacy OOM, PTRDIFF_MAX, ZEROCOUNT handlers when appropriate
+- Add `KLS_PARANOID`
+  - When defined, permits a bottom program termination: `KLS_PANIC`
+  - Also turns on transitory `KLS_OPTIONAL_PANIC` for repush errors
+    - Properly handling repush errors requires breaking changes
+
+### Changed
+
+- Fix build for `LOCATE` feature
+
 ## [0.7.0] - 2026-12-05
 
 ### Added
