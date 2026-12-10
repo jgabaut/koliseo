@@ -405,19 +405,25 @@ void kls_dbg_features(void)
 #else
     bool kls_debug = false;
 #endif
+#ifdef KLS_PARANOID
+    bool kls_paranoid = true;
+#else
+    bool kls_paranoid = false;
+#endif
 #ifdef KOLISEO_HAS_EXPER
     bool kls_exper = true;
 #else
     bool kls_exper = false;
 #endif
-    bool features[4] = {
+    bool features[5] = {
         [0] = kls_debug,
         [1] = kls_locate,
         [2] = kls_default_push_errbuf,
-        [3] = kls_exper,
+        [3] = kls_paranoid,
+        [4] = kls_exper,
     };
     int total_enabled = 0;
-    for (int i=0; i<4; i++) {
+    for (int i=0; i<5; i++) {
         if (features[i]) {
             total_enabled += 1;
         }
@@ -437,6 +443,10 @@ void kls_dbg_features(void)
         }
         if (kls_default_push_errbuf) {
             fprintf(stderr, "default_push_errbuf%s", (total_enabled > 1 ? ", " : ""));
+            total_enabled -= 1;
+        }
+        if (kls_paranoid) {
+            fprintf(stderr, "paranoid%s", (total_enabled > 1 ? ", " : ""));
             total_enabled -= 1;
         }
         if (kls_exper) {
