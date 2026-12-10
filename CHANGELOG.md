@@ -11,6 +11,7 @@
   - Now `repush` calls also try calling a custom error handler if wanted, then go to `KLS_PANIC`
 - Drop `templates/kls_pit.h`
 - Drop transitory `KLS_OPTIONAL_PANIC`
+- `KLS_PANIC` is now always defined if user does not override it
 
 ## [0.7.1] - 2026-12-10
 

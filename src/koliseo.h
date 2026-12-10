@@ -171,6 +171,7 @@ typedef enum KLS_Push_Error {
 #else
 #ifndef KLS_PANIC
 // Brave user wants to handle all NULL returns
+#define KLS_PANIC() ((void)0)
 #else
 #if defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 202311L)
 #warning "KLS_PANIC is user-defined: make sure it is [[noreturn]] or just use abort()."

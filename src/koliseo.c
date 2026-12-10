@@ -534,9 +534,7 @@ void* kls__handle_push_result_dbg(Koliseo* kls, KLS_Push_Result r, ptrdiff_t siz
 #else
             current->conf.push_err_handler(current, available, padding, size, align, count, r.error, caller_name, loc);
 #endif
-#ifdef KLS_PANIC
             KLS_PANIC();
-#endif
             // Returning NULL after this
         } else {
             // We default to our internal returning handler
@@ -545,9 +543,7 @@ void* kls__handle_push_result_dbg(Koliseo* kls, KLS_Push_Result r, ptrdiff_t siz
 #else
             KLS_Push_Err_default_handler_dbg__(current, available, padding, size, align, count, r.error, caller_name, loc);
 #endif
-#ifdef KLS_PANIC
             KLS_PANIC();
-#endif
             // Returning NULL after this
         }
     }
@@ -1934,9 +1930,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
 #endif // KOLISEO_HAS_LOCATE
 {
     if (!kls) {
-#ifdef KLS_PANIC
         KLS_PANIC();
-#endif
         if (error) *error = KLS_PUSH_NULL;
         return NULL;
     }
@@ -1975,9 +1969,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
             KLS_Push_Err_default_handler_dbg__(current, available, padding, size, align, count, err, __func__, loc);
 #endif
         }
-#ifdef KLS_PANIC
         KLS_PANIC();
-#endif
         if (error) *error = err;
         return NULL;
     }
@@ -2019,9 +2011,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
             void* p = kls__handle_push_result_dbg(current, res, size, align, growth, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
             if (!p) {
-#ifdef KLS_PANIC
                 KLS_PANIC();
-#endif
                 return NULL;
             }
             size_t added_size = new_size - old_size;
@@ -2048,9 +2038,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
                 if (!current->hooks.on_repush_last_handler(current, padding, __func__, NULL, loc)) {
 #endif
                     if (!current->conf.ignore_hook_failures) {
-#ifdef KLS_PANIC
                         KLS_PANIC();
-#endif
                         return NULL;
                     }
                 }
@@ -2060,16 +2048,12 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
             if (current->conf.growable) {
                 new_ptr = kls_push_zero_ext(kls, size, align, new_count, error);
                 if (!new_ptr) {
-#ifdef KLS_PANIC
                     KLS_PANIC();
-#endif
                     return NULL;
                 }
                 memcpy(new_ptr, old, old_size);
             } else {
-#ifdef KLS_PANIC
                 KLS_PANIC();
-#endif
                 return NULL;
             }
         }
@@ -2082,9 +2066,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
             memcpy(new_ptr, old, old_size);
         }
         if (!new_ptr) {
-#ifdef KLS_PANIC
             KLS_PANIC();
-#endif
         }
     }
     return new_ptr;
@@ -2112,9 +2094,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
 {
     if (!t_kls || !t_kls->kls) {
         if (error) *error = KLS_PUSH_NULL;
-#ifdef KLS_PANIC
         KLS_PANIC();
-#endif
         return NULL;
     }
     Koliseo* kls = t_kls->kls;
@@ -2149,9 +2129,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
             KLS_Push_Err_default_handler_dbg__(current, available, padding, size, align, count, err, __func__, loc);
 #endif
         }
-#ifdef KLS_PANIC
         KLS_PANIC();
-#endif
         if (error) *error = err;
         return NULL;
     }
@@ -2190,9 +2168,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
             void* p = kls__handle_push_result_dbg(current, res, size, align, growth, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
             if (!p) {
-#ifdef KLS_PANIC
                 KLS_PANIC();
-#endif
                 return NULL;
             }
             size_t added_size = new_size - old_size;
@@ -2219,9 +2195,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
                 if (!current->hooks.on_temp_repush_last_handler(t_kls, padding, __func__, NULL, loc)) {
 #endif // KOLISEO_HAS_LOCATE
                     if (!current->conf.ignore_hook_failures) {
-#ifdef KLS_PANIC
                         KLS_PANIC();
-#endif
                         return NULL;
                     }
                 }
@@ -2231,16 +2205,12 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
             if (current->conf.growable) {
                 new_ptr = kls_temp_push_zero_ext(t_kls, size, align, new_count, error);
                 if (!new_ptr) {
-#ifdef KLS_PANIC
                     KLS_PANIC();
-#endif
                     return NULL;
                 }
                 memcpy(new_ptr, old, old_size);
             } else {
-#ifdef KLS_PANIC
                 KLS_PANIC();
-#endif
                 return NULL;
             }
         }
@@ -2253,9 +2223,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
             memcpy(new_ptr, old, old_size);
         }
         if (!new_ptr) {
-#ifdef KLS_PANIC
             KLS_PANIC();
-#endif
         }
     }
     return new_ptr;
