@@ -2071,6 +2071,22 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
                 }
                 memcpy(new_ptr, old, old_size);
             } else {
+                const ptrdiff_t available = current->size - current->offset;
+                KLS_Push_Error err = KLS_PUSH_OOM;
+                if (current->conf.push_err_handler) {
+#ifndef KOLISEO_HAS_LOCATE
+                    current->conf.push_err_handler(current, available, padding, size, align, new_count, err, __func__);
+#else
+                    current->conf.push_err_handler(current, available, padding, size, align, new_count, err, __func__, loc);
+#endif
+                } else {
+#ifndef KOLISEO_HAS_LOCATE
+                    KLS_Push_Err_default_handler__(current, available, padding, size, align, new_count, err, __func__);
+#else
+                    KLS_Push_Err_default_handler_dbg__(current, available, padding, size, align, new_count, err, __func__, loc);
+#endif
+                }
+                if (error) *error = err;
                 KLS_PANIC();
                 return NULL;
             }
@@ -2228,6 +2244,22 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
                 }
                 memcpy(new_ptr, old, old_size);
             } else {
+                const ptrdiff_t available = current->size - current->offset;
+                KLS_Push_Error err = KLS_PUSH_OOM;
+                if (current->conf.push_err_handler) {
+#ifndef KOLISEO_HAS_LOCATE
+                    current->conf.push_err_handler(current, available, padding, size, align, new_count, err, __func__);
+#else
+                    current->conf.push_err_handler(current, available, padding, size, align, new_count, err, __func__, loc);
+#endif
+                } else {
+#ifndef KOLISEO_HAS_LOCATE
+                    KLS_Push_Err_default_handler__(current, available, padding, size, align, new_count, err, __func__);
+#else
+                    KLS_Push_Err_default_handler_dbg__(current, available, padding, size, align, new_count, err, __func__, loc);
+#endif
+                }
+                if (error) *error = err;
                 KLS_PANIC();
                 return NULL;
             }
