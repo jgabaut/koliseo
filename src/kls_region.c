@@ -562,6 +562,43 @@ KLS_Region_List kls_rl_diff(Koliseo *kls, KLS_Region_List l1, KLS_Region_List l2
     }
 }
 
+#ifdef KOLISEO_HAS_EXPER
+/**
+ * Computes a data pointer for the passed region into the passed Koliseo.
+ * Returns NULL on invalid state (eg. region does not belong to passed Koliseo).
+ * Conjured pointers are invalidated when the origin data is moved (eg. repushed).
+ * @param r The KLS_Region to compure a data pointer for.
+ * @return A char pointer to the computed offset.
+ */
+char* kls__conjure(const KLS_Region *r, const Koliseo *kls)
+{
+    if (!r || !kls) return NULL;
+    if (!kls->data) return NULL;
+    if (r->origin != kls) return NULL;
+    if (r->end_offset <= r->begin_offset) return NULL;
+    if (r->end_offset > kls->size) return NULL;
+    if (r->begin_offset > kls->offset || r->end_offset > kls->offset) return NULL;
+    return &(kls->data[r->begin_offset]);
+}
+
+/**
+ * Computes a data pointer for the passed region, storing the result into out.
+ * Returns false on failure.
+ * Conjured pointers are invalidated when the origin data is moved (eg. repushed).
+ * @param r The KLS_Region to compure a data pointer for.
+ * @param out Buffer to store the computed pointer.
+ * @return True on success.
+ */
+bool kls_conjure(const KLS_Region *r, char** out)
+{
+    if (!r || !r->origin || !r->origin->data || !out) return false;
+    char* p = kls__conjure(r, r->origin);
+    if (!p) return false;
+    *out = p;
+    return true;
+}
+#endif // KOLISEO_HAS_EXPER
+
 /**
  * Returns the ratio of memory used by the passed KLS_Region relative to the passed Koliseo as a double.
  * @param r The KLS_Region to check relative size for.
@@ -864,6 +901,7 @@ static inline bool kls__autoregion(const char* caller, Koliseo* kls, ptrdiff_t p
         strncpy(reg->desc, region_desc,
                 desc_len);
         reg->desc[desc_len] = '\0';
+        reg->origin = kls;
 #ifdef KOLISEO_HAS_LOCATE
         reg->loc = loc;
 #endif // KOLISEO_HAS_LOCATE
@@ -951,6 +989,7 @@ static inline bool kls__temp_autoregion(const char* caller, Koliseo_Temp* t_kls,
         strncpy(reg->desc, region_desc,
                 desc_len);
         reg->desc[desc_len] = '\0';
+        reg->origin = kls;
 #ifdef KOLISEO_HAS_LOCATE
         reg->loc = loc;
 #endif // KOLISEO_HAS_LOCATE
@@ -1221,6 +1260,7 @@ bool KLS_autoregion_on_new(struct Koliseo* kls)
         strncpy(kls_header->desc, "Sizeof Koliseo header",
                 KLS_REGION_MAX_DESC_SIZE);
         kls_header->desc[KLS_REGION_MAX_DESC_SIZE] = '\0';
+        kls_header->origin = kls;
 #ifdef KOLISEO_HAS_LOCATE
         kls_header->loc.file = __FILE__;
         kls_header->loc.line = __LINE__;
@@ -1318,6 +1358,7 @@ bool KLS_autoregion_on_repush_last(struct Koliseo* kls, ptrdiff_t padding, const
     KLS_Autoregion_Extension_Data *data_pt = (KLS_Autoregion_Extension_Data*) kls->extension_data;
     KLS_Region_List l = data_pt->regs;
     KLS_Region *reg = kls_rl_head(l);
+    assert(reg->origin == kls);
     if (user) {
         struct KLS_EXTENSION_AR_DEFAULT_ARGS *ar_args = user;
         reg->end_offset = kls->offset;
@@ -1394,6 +1435,7 @@ bool KLS_autoregion_on_temp_start(struct Koliseo_Temp* t_kls)
         strncpy(temp_kls_header->desc, "Last Reg b4 KLS_T",
                 KLS_REGION_MAX_DESC_SIZE);
         temp_kls_header->desc[KLS_REGION_MAX_DESC_SIZE] = '\0';
+        temp_kls_header->origin = kls;
 #ifdef KOLISEO_HAS_LOCATE
         temp_kls_header->loc.file = __FILE__;
         temp_kls_header->loc.line = __LINE__;
@@ -1509,6 +1551,7 @@ bool KLS_autoregion_on_temp_repush_last(struct Koliseo_Temp* t_kls, ptrdiff_t pa
     KLS_Autoregion_Extension_Data *data_pt = (KLS_Autoregion_Extension_Data*) kls->extension_data;
     KLS_Region_List l = data_pt->regs;
     KLS_Region *reg = kls_rl_head(l);
+    assert(reg->origin == kls);
     if (user) {
         struct KLS_EXTENSION_AR_DEFAULT_ARGS *ar_args = user;
         reg->end_offset = kls->offset;
