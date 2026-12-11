@@ -12,6 +12,7 @@
 - Drop `templates/kls_pit.h`
 - Drop transitory `KLS_OPTIONAL_PANIC`
 - `KLS_PANIC` is now always defined if user does not override it
+- Bump `invil` to `0.2.34`
 
 ## [0.7.1] - 2026-12-10
 
