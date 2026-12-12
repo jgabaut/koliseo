@@ -144,9 +144,8 @@ struct Koliseo_Temp;		//Forward declaration for Koliseo itself
 struct Koliseo;             //Forward declaration for KLS_OOM_Handler
 
 /**
- * Defines the result for kls__check_available()
- * @see kls__check_available
- * @see KLS_Push_Result
+ * Defines the result for kls__check_available() and kls__check_repush().
+ * @see KLS_Push_Err_Handler
  */
 typedef enum KLS_Push_Error {
     KLS_PUSH_OK,
