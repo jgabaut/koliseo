@@ -206,6 +206,8 @@ static uint64_t HASHMAP_murmur2_hash_str(const char *key, size_t len)
 
 HASHMAP_NAME *HASHMAP_new(Koliseo* kls, size_t bucket_count)
 {
+    if (!kls) return NULL;
+    if (bucket_count < 1) return NULL;
     HASHMAP_NAME *map = KLS_PUSH(kls, HASHMAP_NAME);
     if (!map) return NULL;
     map->kls = kls;
@@ -224,6 +226,7 @@ HASHMAP_NAME *HASHMAP_new(Koliseo* kls, size_t bucket_count)
 
 bool HASHMAP_push(HASHMAP_NAME *map, const char *key, HASHMAP_T *value, bool *collision)
 {
+    if (!map || !key) return NULL;
     if (map->bucket_count <= 0) return false;
     uint64_t h = HASHMAP_hash_str(key, strlen(key));
     size_t index = h % map->bucket_count;
@@ -239,6 +242,7 @@ bool HASHMAP_push(HASHMAP_NAME *map, const char *key, HASHMAP_T *value, bool *co
     }
     Koliseo* kls = node->allocator.kls;
     char* key_dup = KLS_PUSH_STR(kls, key);
+    if (!key_dup) return false;
     memcpy(key_dup, key, strlen(key)+1);
     HASHMAP_NODE_NAME new = {
         .key = key_dup,
@@ -253,6 +257,7 @@ bool HASHMAP_push(HASHMAP_NAME *map, const char *key, HASHMAP_T *value, bool *co
 
 HASHMAP_T *HASHMAP_get(HASHMAP_NAME *map, const char *key)
 {
+    if (!map || !key) return NULL;
     uint64_t h = HASHMAP_hash_str(key, strlen(key));
     size_t index = h % map->bucket_count;
 
@@ -268,6 +273,7 @@ HASHMAP_T *HASHMAP_get(HASHMAP_NAME *map, const char *key)
 
 bool HASHMAP_remove(HASHMAP_NAME *map, const char *key)
 {
+    if (!map || !key) return NULL;
     uint64_t h = HASHMAP_hash_str(key, strlen(key));
     size_t index = h % map->bucket_count;
 

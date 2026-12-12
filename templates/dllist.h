@@ -216,6 +216,7 @@ LIST_NAME*
 LIST_newList_kls(Koliseo* kls)
 {
     LIST_NAME* list = KLS_PUSH(kls, LIST_NAME);
+    if (!list) return NULL;
     list->len = 0;
     return list;
 }
