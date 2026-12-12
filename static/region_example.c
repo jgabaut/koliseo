@@ -28,6 +28,27 @@ int main(void) {
     printf("Region list length: {%i}\n", kls_rl_length(data_pt->regs));
     kls_rl_showList(data_pt->regs);
 
+    bar[0] = 1;
+    bar[1] = 3;
+    bar[2] = 3;
+    bar[3] = 7;
+
+#ifdef KOLISEO_HAS_EXPER
+    KLS_Region_List l = data_pt->regs;
+    KLS_Region* r = kls_rl_head(l);
+
+    int* bar_alias = NULL;
+    if (!KLS_CONJURE(r, bar_alias)) {
+        fprintf(stderr, "failed kls_conjure\n");
+    } else {
+        printf("conjured bar_alias: ");
+        for (int i = 0; i < 4; i++) {
+            printf("%i", bar_alias[i]);
+        }
+        printf("\n");
+    }
+#endif // KOLISEO_HAS_EXPER
+
     kls_free(kls);
     return 0;
 }

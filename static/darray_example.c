@@ -16,13 +16,24 @@ int longest_string(const char** a, const char** b) {
 int main(int argc, char** argv)
 {
     Koliseo* kls = kls_new_dbg(KLS_DEFAULT_SIZE);
+    if (!kls) return 1;
     darray_int* darray = darray_int_init(kls);
+    if (!darray) {
+        kls_free(kls);
+        return 1;
+    }
 
-    darray_int_push(darray, 1);
+    if (!darray_int_push(darray, 1)) {
+        kls_free(kls);
+        return 1;
+    }
     assert(darray->capacity == 4);
 
     for (int i = 0; i < 10; i++) {
-        darray_int_push(darray, 42);
+        if (!darray_int_push(darray, 42)) {
+            kls_free(kls);
+            return 1;
+        }
     }
     assert(darray->capacity = 16);
     assert(darray->count = 11);
@@ -32,15 +43,32 @@ int main(int argc, char** argv)
     }
 
     darray_str* ds = darray_str_init(kls);
+    if (!ds) {
+        kls_free(kls);
+        return 1;
+    }
     char* foo = KLS_PUSH_STR(kls, "FOO");
+    if (!foo) {
+        kls_free(kls);
+        return 1;
+    }
     memcpy(foo, "FOO", strlen("FOO"));
-    darray_str_push(ds, foo);
+    if (!darray_str_push(ds, foo)) {
+        kls_free(kls);
+        return 1;
+    }
 
     char* bar = "bar";
-    darray_str_push(ds, bar);
+    if (!darray_str_push(ds, bar)) {
+        kls_free(kls);
+        return 1;
+    }
 
     char* foobar = "foobar";
-    darray_str_push(ds, foobar);
+    if (!darray_str_push(ds, foobar)) {
+        kls_free(kls);
+        return 1;
+    }
 
     for (int i = 0; i < ds->count; i++) {
         printf("{#%i: %s}\n", i, ds->items[i]);
@@ -56,13 +84,27 @@ int main(int argc, char** argv)
 
     Koliseo_Temp* t_kls = kls_temp_start(kls);
 
+    if (!t_kls) {
+        kls_free(kls);
+        return 1;
+    }
     darray_int* darray_t = darray_int_init_t(t_kls);
+    if (!darray_t) {
+        kls_free(kls);
+        return 1;
+    }
 
-    darray_int_push_t(darray_t, 1);
+    if (!darray_int_push_t(darray_t, 1)) {
+        kls_free(kls);
+        return 1;
+    }
     assert(darray_t->capacity == 4);
 
     for (int i = 0; i < 10; i++) {
-        darray_int_push_t(darray_t, 42);
+        if (!darray_int_push_t(darray_t, 42)) {
+            kls_free(kls);
+            return 1;
+        }
     }
     assert(darray_t->capacity = 16);
     assert(darray_t->count = 11);
@@ -72,15 +114,32 @@ int main(int argc, char** argv)
     }
 
     darray_str* ds_t = darray_str_init_t(t_kls);
+    if (!ds_t) {
+        kls_free(kls);
+        return 1;
+    }
     char* foo_t = KLS_PUSH_STR_T(t_kls, "FOO");
+    if (!foo_t) {
+        kls_free(kls);
+        return 1;
+    }
     memcpy(foo, "FOO", strlen("FOO"));
-    darray_str_push_t(ds_t, foo);
+    if (!darray_str_push_t(ds_t, foo)) {
+        kls_free(kls);
+        return 1;
+    }
 
     char* bar_t = "bar";
-    darray_str_push_t(ds_t, bar);
+    if (!darray_str_push_t(ds_t, bar)) {
+        kls_free(kls);
+        return 1;
+    }
 
     char* foobar_t = "foobar";
-    darray_str_push_t(ds_t, foobar);
+    if (!darray_str_push_t(ds_t, foobar)) {
+        kls_free(kls);
+        return 1;
+    }
 
     for (int i = 0; i < ds_t->count; i++) {
         printf("{#%i: %s}\n", i, ds_t->items[i]);

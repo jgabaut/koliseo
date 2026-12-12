@@ -145,7 +145,6 @@ clean:
 	-rm static/dllist_example
 	-rm static/darray_example
 	-rm static/ringbuf_example
-	-rm static/pit_example
 	-rm static/hashmap_example
 	@echo -e "\033[1;33mDone.\e[0m"
 
@@ -232,6 +231,16 @@ basic_run.k:
 	$(CCOMP) tests/ok/basic_run.c src/koliseo.c -o tests/ok/basic_run.k -DKLS_DEBUG_CORE
 	@echo -e "\n\033[1;32mDone.\e[0m"
 
+inner.k:
+	@echo -en "Building inner.k test"
+	$(CCOMP) tests/ok/inner.c src/koliseo.c -o tests/ok/inner.k -DKLS_DEBUG_CORE
+	@echo -e "\n\033[1;32mDone.\e[0m"
+
+inner_temp.k:
+	@echo -en "Building inner_temp.k test"
+	$(CCOMP) tests/ok/inner_temp.c src/koliseo.c -o tests/ok/inner_temp.k -DKLS_DEBUG_CORE
+	@echo -e "\n\033[1;32mDone.\e[0m"
+
 growable.k:
 	@echo -en "Building growable.k test"
 	$(CCOMP) tests/ok/growable.c src/koliseo.c -o tests/ok/growable.k -DKLS_DEBUG_CORE -fsanitize=address,undefined
@@ -277,7 +286,7 @@ kstr_test.k:
 	$(CCOMP) tests/ok/kstr_test.c src/koliseo.c -o tests/ok/kstr_test.k -DKLS_DEBUG_CORE
 	@echo -e "\n\033[1;32mDone.\e[0m"
 
-tests: bad_new_size.k bad_count.k bad_size.k zero_count.k zero_count_err.k basic_run.k growable.k growable_temp.k growable_repush.k growable_temp_repush.k oom.k oom_temp.k basic_gulp.k kstr_gulp.k kstr_test.k big_size.k huge.k many_regions.k many_temp_regions.k many_regions_named.k many_temp_regions_named.k many_regions_typed.k many_temp_regions_typed.k ./anvil
+tests: bad_new_size.k bad_count.k bad_size.k zero_count.k zero_count_err.k basic_run.k inner.k inner_temp.k growable.k growable_temp.k growable_repush.k growable_temp_repush.k oom.k oom_temp.k basic_gulp.k kstr_gulp.k kstr_test.k big_size.k huge.k many_regions.k many_temp_regions.k many_regions_named.k many_temp_regions_named.k many_regions_typed.k many_temp_regions_typed.k ./anvil
 
 anviltest: tests
 	@echo -en "Running anvil tests.\n"
@@ -314,17 +323,12 @@ ringbuf_example:
 	$(CCOMP) -DKLS_DEBUG_CORE -Isrc/ -Itemplates/ src/koliseo.c static/ringbuf_example.c -o static/ringbuf_example
 	@echo -e "\n\033[1;32mDone.\e[0m"
 
-pit_example:
-	@echo -en "Building pit_example"
-	$(CCOMP) -Isrc/ -Itemplates/ src/koliseo.c static/pit_example.c -o static/pit_example
-	@echo -e "\n\033[1;32mDone.\e[0m"
-
 hashmap_example:
 	@echo -en "Building hashmap_example"
 	$(CCOMP) -Isrc/ -Itemplates/ src/koliseo.c static/hashmap_example.c -o static/hashmap_example
 	@echo -e "\n\033[1;32mDone.\e[0m"
 
-examples: basic_example region_example list_example dllist_example darray_example ringbuf_example pit_example hashmap_example
+examples: basic_example region_example list_example dllist_example darray_example ringbuf_example hashmap_example
 
 pack: rebuild
 	@echo -e "Packing koliseo:  make pack for $(VERSION)"

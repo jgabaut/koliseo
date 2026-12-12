@@ -158,6 +158,7 @@ typedef struct KLS_Region {
     char name[KLS_REGION_MAX_NAME_SIZE + 1];   /**< Name field for the KLS_Region.*/
     char desc[KLS_REGION_MAX_DESC_SIZE + 1];   /**< Description field for the KLS_Region.*/
     int type;	  /**< Used to identify which type the KLS_Region holds.*/
+    Koliseo* origin;     /**< Origin of this memory region.*/
 #ifdef KOLISEO_HAS_LOCATE
     Koliseo_Loc loc;    /**< Source position of allocation call.*/
 #endif // KOLISEO_HAS_LOCATE
@@ -288,3 +289,9 @@ void kls_usageReport(Koliseo *);
 ptrdiff_t kls_type_usage(int, Koliseo *);
 ptrdiff_t kls_total_padding(Koliseo *);
 int kls_get_maxRegions_KLS_BASIC(Koliseo *kls);
+
+#ifdef KOLISEO_HAS_EXPER
+char* kls__conjure(const KLS_Region*, const Koliseo *);
+bool kls_conjure(const KLS_Region*, char**);
+#define KLS_CONJURE(r, out) kls_conjure((r), (char**)(&out))
+#endif // KOLISEO_HAS_EXPER

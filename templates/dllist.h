@@ -184,7 +184,9 @@ LIST_newNode_kls(Koliseo* kls, LIST_T* data)
         return NULL;
     } else {
         LIST_ITEM_NAME* new_node = KLS_PUSH(kls, LIST_ITEM_NAME);
+        if (!new_node) return NULL;
         new_node->data = KLS_PUSH(kls, LIST_T);
+        if (!new_node->data) return NULL;
         *(new_node->data) = *data;
         return new_node;
     }
@@ -194,6 +196,8 @@ LIST_LINKAGE
 void
 LIST_freeNode(LIST_ITEM_NAME* node)
 {
+    if (!node) return;
+    if (!node->data) return;
     free(node->data);
     free(node);
 }
@@ -212,6 +216,7 @@ LIST_NAME*
 LIST_newList_kls(Koliseo* kls)
 {
     LIST_NAME* list = KLS_PUSH(kls, LIST_NAME);
+    if (!list) return NULL;
     list->len = 0;
     return list;
 }

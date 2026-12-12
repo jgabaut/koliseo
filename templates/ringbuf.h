@@ -157,13 +157,12 @@ RINGBUF_init(Koliseo* kls, size_t capacity)
     // This functions sets the passed Koliseo as the backing memory for the array, and returns a pointer to it.
     if (kls == NULL) {
         fprintf(stderr,"In %s, at %i: %s(): kls was NULL.\n", __FILE__, __LINE__, __func__);
-        exit(EXIT_FAILURE);
+        return NULL;
     }
     RINGBUF_NAME* res = KLS_PUSH_EX(kls, RINGBUF_NAME, "from RINGBUF_new()");
     if (res == NULL) {
         fprintf(stderr,"In %s, at %i: %s(): res was NULL.\n", __FILE__, __LINE__, __func__);
-        kls_free(res->allocator.kls);
-        exit(EXIT_FAILURE);
+        return NULL;
     }
     res->allocator.kls = kls;
     res->capacity = capacity;
@@ -171,6 +170,7 @@ RINGBUF_init(Koliseo* kls, size_t capacity)
     res->tail = 0;
     res->is_full = false;
     res->items = KLS_PUSH_ARR(kls, RINGBUF_T, capacity);
+    if (!res->items) return NULL;
     return res;
 }
 
@@ -181,13 +181,12 @@ RINGBUF_init_t(Koliseo_Temp* t_kls, size_t capacity)
     // This functions sets the passed Koliseo as the backing memory for the array, and returns a pointer to it.
     if(t_kls == NULL) {
         fprintf(stderr,"In %s, at %i: %s(): kls was NULL.\n", __FILE__, __LINE__, __func__);
-        exit(EXIT_FAILURE);
+        return NULL;
     }
     RINGBUF_NAME* res = KLS_PUSH_T_EX(t_kls, RINGBUF_NAME, "from RINGBUF_new()");
     if (res == NULL) {
         fprintf(stderr,"In %s, at %i: %s(): res was NULL.\n", __FILE__, __LINE__, __func__);
-        kls_temp_end(res->allocator.t_kls);
-        exit(EXIT_FAILURE);
+        return NULL;
     }
     res->use_temp = true;
     res->allocator.t_kls = t_kls;
@@ -196,6 +195,7 @@ RINGBUF_init_t(Koliseo_Temp* t_kls, size_t capacity)
     res->tail = 0;
     res->is_full = false;
     res->items = KLS_PUSH_ARR_T(t_kls, RINGBUF_T, capacity);
+    if (!res->items) return NULL;
     return res;
 }
 

@@ -83,8 +83,8 @@ typedef struct Koliseo_Loc {
 #endif // KOLISEO_HAS_LOCATE
 
 #define KLS_MAJOR 0 /**< Represents current major release.*/
-#define KLS_MINOR 7 /**< Represents current minor release.*/
-#define KLS_PATCH 1 /**< Represents current patch release.*/
+#define KLS_MINOR 8 /**< Represents current minor release.*/
+#define KLS_PATCH 0 /**< Represents current patch release.*/
 
 typedef void*(kls_alloc_func)(size_t); /**< Used to select an allocation function for the arena's backing memory.*/
 typedef void(kls_free_func)(void*); /**< Used to select a free function for the arena's backing memory.*/
@@ -122,7 +122,7 @@ static const int KOLISEO_API_VERSION_INT =
 /**
  * Defines current API version string.
  */
-static const char KOLISEO_API_VERSION_STRING[] = "0.7.1"; /**< Represents current version with MAJOR.MINOR.PATCH format.*/
+static const char KOLISEO_API_VERSION_STRING[] = "0.8.0"; /**< Represents current version with MAJOR.MINOR.PATCH format.*/
 
 /**
  * Returns current koliseo version as a string.
@@ -144,9 +144,8 @@ struct Koliseo_Temp;		//Forward declaration for Koliseo itself
 struct Koliseo;             //Forward declaration for KLS_OOM_Handler
 
 /**
- * Defines the result for kls__check_available()
- * @see kls__check_available
- * @see KLS_Push_Result
+ * Defines the result for kls__check_available() and kls__check_repush().
+ * @see KLS_Push_Err_Handler
  */
 typedef enum KLS_Push_Error {
     KLS_PUSH_OK,
@@ -159,15 +158,19 @@ typedef enum KLS_Push_Error {
     KLS_PUSH_WITH_TEMP_ACTIVE,
     KLS_PUSH_PTRDIFF_MAX,
     KLS_PUSH_OOM,
+    KLS_REPUSH_FOREIGN_POINTER,
+    KLS_REPUSH_NEGATIVE_OLD_COUNT,
+    KLS_REPUSH_NEGATIVE_NEW_COUNT,
+    KLS_REPUSH_SHRINK,
     KLS_PUSH_ERROR_TOTAL_ERRORS
 } KLS_Push_Error;
 
 #ifdef KLS_PARANOID
 #define KLS_PANIC() abort()
-#define KLS_OPTIONAL_PANIC() KLS_PANIC()
 #else
 #ifndef KLS_PANIC
 // Brave user wants to handle all NULL returns
+#define KLS_PANIC() ((void)0)
 #else
 #if defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 202311L)
 #warning "KLS_PANIC is user-defined: make sure it is [[noreturn]] or just use abort()."
@@ -177,72 +180,24 @@ typedef enum KLS_Push_Error {
 #endif // #warning
 // We don't have #warning and can't notify at compile time
 #endif // KLS_PANIC
-#define KLS_OPTIONAL_PANIC() ((void)0)
 #endif // KLS_PARANOID
 
 #ifndef KOLISEO_HAS_LOCATE
-typedef void(KLS_OOM_Handler)(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t count); /**< Used to pass an error handler for Out-Of-Memory error.*/
+typedef void(KLS_Push_Err_Handler)(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, KLS_Push_Error error, const char* caller_name); /**< Used to pass an error handler for push call error.*/
 #else
-typedef void(KLS_OOM_Handler)(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t count, Koliseo_Loc loc); /**< Used to pass an error handler for Out-Of-Memory error.*/
+typedef void(KLS_Push_Err_Handler)(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, KLS_Push_Error error, const char* caller_name, Koliseo_Loc loc); /**< Used to pass an error handler for push call error.*/
 #endif
 
 #ifndef KOLISEO_HAS_LOCATE
-typedef void(KLS_PTRDIFF_MAX_Handler)(struct Koliseo* kls, ptrdiff_t size, ptrdiff_t count); /**< Used to pass an error handler for count > (PTRDIFF_MAX / size) error.*/
+void KLS_Push_Err_default_handler__(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, KLS_Push_Error error, const char* caller_name); /**< Used by default when no handler is passed.*/
 #else
-typedef void(KLS_PTRDIFF_MAX_Handler)(struct Koliseo* kls, ptrdiff_t size, ptrdiff_t count, Koliseo_Loc loc); /**< Used to pass an error handler for count > (PTRDIFF_MAX / size) error.*/
+void KLS_Push_Err_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, KLS_Push_Error error, const char* caller_name, Koliseo_Loc loc); /**< Used by default when no handler is passed.*/
 #endif
 
 #ifndef KOLISEO_HAS_LOCATE
-typedef void(KLS_ZEROCOUNT_Handler)(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size); /**< Used to pass an error handler for zero-count push call error.*/
+#define KLS_DEFAULT_ERR_HANDLER &KLS_Push_Err_default_handler__
 #else
-typedef void(KLS_ZEROCOUNT_Handler)(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, Koliseo_Loc loc); /**< Used to pass an error handler for zero-count push call error.*/
-#endif
-
-#ifndef KOLISEO_HAS_LOCATE
-typedef void(KLS_Push_Err_Handler)(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, KLS_Push_Error error, const char* caller_name); /**< Used to pass an error handler for push call error. TEMPORARY: the internal implementation currently calls the other handlers for the respective errors.*/
-#else
-typedef void(KLS_Push_Err_Handler)(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, KLS_Push_Error error, const char* caller_name, Koliseo_Loc loc); /**< Used to pass an error handler for push call error. TEMPORARY: the internal implementation currently calls the other handlers for the respective errors.*/
-#endif
-
-#ifndef KOLISEO_HAS_LOCATE
-void KLS_OOM_default_handler__(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t count); /**< Used by default when no handler is passed.*/
-#else
-void KLS_OOM_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t count, Koliseo_Loc loc); /**< Used by default when no handler is passed.*/
-#endif
-
-#ifndef KOLISEO_HAS_LOCATE
-void KLS_PTRDIFF_MAX_default_handler__(struct Koliseo* kls, ptrdiff_t size, ptrdiff_t count); /**< Used by default when no handler is passed.*/
-#else
-void KLS_PTRDIFF_MAX_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t size, ptrdiff_t count, Koliseo_Loc loc); /**< Used by default when no handler is passed.*/
-#endif
-
-#ifndef KOLISEO_HAS_LOCATE
-void KLS_ZEROCOUNT_default_handler__(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size); /**< Used by default when no handler is passed.*/
-#else
-void KLS_ZEROCOUNT_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, Koliseo_Loc loc); /**< Used by default when no handler is passed.*/
-#endif
-
-#ifndef KOLISEO_HAS_LOCATE
-void KLS_Push_Err_default_handler__(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, KLS_Push_Error error, const char* caller_name); /**< TEMPORARY: the internal implementation currently calls the other handlers for the respective errors. Used by default when no handler is passed.*/
-#else
-void KLS_Push_Err_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, KLS_Push_Error error, const char* caller_name, Koliseo_Loc loc); /**< TEMPORARY: the internal implementation currently calls the other handlers for the respective errors. Used by default when no handler is passed.*/
-#endif
-
-/**
- * Defines the handlers used for errors in push calls.
- * @see KLS_Conf
- */
-typedef struct KLS_Err_Handlers {
-    KLS_OOM_Handler* OOM_handler; /**< Pointer to handler for Out-Of-Memory errors in push calls.*/
-    KLS_PTRDIFF_MAX_Handler* PTRDIFF_MAX_handler; /**< Pointer to handler for count > (PTRDIFF_MAX / size) errors in push calls.*/
-    KLS_ZEROCOUNT_Handler* ZEROCOUNT_handler; /**< Pointer to handler for zero-count errors in push calls.*/
-    KLS_Push_Err_Handler* bridge_handler; /**< Pointer to handler for errors in push calls. TEMPORARY: the internal implementation currently calls the other handlers for the respective errors.*/
-} KLS_Err_Handlers;
-
-#ifndef KOLISEO_HAS_LOCATE
-#define KLS_DEFAULT_ERR_HANDLERS (KLS_Err_Handlers) { .OOM_handler = &KLS_OOM_default_handler__, .PTRDIFF_MAX_handler = &KLS_PTRDIFF_MAX_default_handler__, .ZEROCOUNT_handler = &KLS_ZEROCOUNT_default_handler__, .bridge_handler = &KLS_Push_Err_default_handler__, }
-#else
-#define KLS_DEFAULT_ERR_HANDLERS (KLS_Err_Handlers) { .OOM_handler = &KLS_OOM_default_handler_dbg__, .PTRDIFF_MAX_handler = &KLS_PTRDIFF_MAX_default_handler_dbg__, .ZEROCOUNT_handler = &KLS_ZEROCOUNT_default_handler_dbg__, .bridge_handler = &KLS_Push_Err_default_handler_dbg__, }
+#define KLS_DEFAULT_ERR_HANDLER &KLS_Push_Err_default_handler_dbg__
 #endif // KOLISEO_HAS_LOCATE
 
 typedef bool(KLS_hook_on_new)(struct Koliseo* kls); /**< Used to pass an extension handler for kls_new_alloc().*/
@@ -312,10 +267,10 @@ typedef struct KLS_Conf {
     bool allow_zerocount_push; /**< If set, make the Koliseo accept push calls with a count of 0.*/
     bool growable; /**< If set, make the Koliseo grow when a out of memory for a push call. Not compatible with a non-owning Koliseo.*/
     bool ignore_hook_failures; /**< If set, make the Koliseo ignore hook failures.*/
-    KLS_Err_Handlers err_handlers; /**< Used to pass custom error handlers for push calls.*/
+    KLS_Push_Err_Handler* push_err_handler; /**< Used to pass custom error handler for push calls.*/
 } KLS_Conf;
 
-KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath, KLS_Err_Handlers err_handlers);
+KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath, KLS_Push_Err_Handler push_err_handler);
 
 KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath);
 
@@ -524,19 +479,19 @@ Koliseo *kls_new_conf_alloc(ptrdiff_t size, KLS_Conf conf, KLS_Alloc_Strat alloc
 Koliseo *kls_new_conf_ext(ptrdiff_t size, KLS_Conf conf, KLS_Hooks ext_handlers, void* user);
 Koliseo *kls_new_conf(ptrdiff_t size, KLS_Conf conf);
 
-Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user);
-Koliseo *kls_new_traced_alloc_handled(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers);
+Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Push_Err_Handler push_err_handler, KLS_Hooks ext_handlers, void* user);
+Koliseo *kls_new_traced_alloc_handled(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Push_Err_Handler push_err_handlers);
 Koliseo *kls_new_traced_ext(ptrdiff_t size, const char *output_path, KLS_Hooks ext_handlers, void* user);
 Koliseo *kls_new_traced_alloc(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat);
 Koliseo *kls_new_traced(ptrdiff_t size, const char* output_path);
-Koliseo *kls_new_traced_handled(ptrdiff_t size, const char* output_path, KLS_Err_Handlers err_handlers);
+Koliseo *kls_new_traced_handled(ptrdiff_t size, const char* output_path, KLS_Push_Err_Handler push_err_handler);
 
-Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user);
-Koliseo *kls_new_dbg_alloc_handled(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers);
+Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Push_Err_Handler push_err_handler, KLS_Hooks ext_handlers, void* user);
+Koliseo *kls_new_dbg_alloc_handled(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Push_Err_Handler push_err_handler);
 Koliseo *kls_new_dbg_ext(ptrdiff_t size, KLS_Hooks ext_handlers, void* user);
 Koliseo *kls_new_dbg_alloc(ptrdiff_t size, KLS_Alloc_Strat alloc_strat);
 Koliseo *kls_new_dbg(ptrdiff_t size);
-Koliseo *kls_new_dbg_handled(ptrdiff_t size, KLS_Err_Handlers err_handlers);
+Koliseo *kls_new_dbg_handled(ptrdiff_t size, KLS_Push_Err_Handler push_err_handler);
 
 #ifndef KOLISEO_HAS_LOCATE
 void* kls__handle_push_result(Koliseo* kls, KLS_Push_Result r, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, ptrdiff_t padding, const char* caller_name);
