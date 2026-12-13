@@ -33,6 +33,8 @@ static const KLS_Conf KLS_DEFAULT_CONF__ = {
     .allow_zerocount_push = 0,
     .log_fp = NULL,
     .growable = 0,
+    .ignore_hook_failures = false,
+    .ignore_base_align = false,
     .log_filepath = "",
     .push_err_handler =
 #ifndef KOLISEO_HAS_LOCATE

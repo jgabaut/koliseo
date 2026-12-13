@@ -47,7 +47,8 @@ int main(int argc, char **argv)
     bool allow_zerocount_push = false;
     bool growable = false;
     bool ignore_hook_failures = false;
-    KLS_Conf kls_config = kls_conf_init(true, 1, block_usage_with_open_temp, allow_zerocount_push, growable, ignore_hook_failures, NULL, "./static/debug_log.txt");
+    bool ignore_base_align = false;
+    KLS_Conf kls_config = kls_conf_init(true, 1, block_usage_with_open_temp, allow_zerocount_push, growable, ignore_hook_failures, ignore_base_align, NULL, "./static/debug_log.txt");
     printf("[Init Koliseo] [size: %i]\n", KLS_DEFAULT_SIZE);
     Koliseo *kls = kls_new_conf(KLS_DEFAULT_SIZE, kls_config);
 

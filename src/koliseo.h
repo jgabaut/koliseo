@@ -153,6 +153,7 @@ typedef enum KLS_Push_Error {
     KLS_PUSH_SIZE_LT1,
     KLS_PUSH_ALIGN_LT1,
     KLS_PUSH_ALIGN_NOT_POW2,
+    KLS_PUSH_OVERALIGNED,
     KLS_PUSH_NEGATIVE_COUNT,
     KLS_PUSH_ZEROCOUNT,
     KLS_PUSH_WITH_TEMP_ACTIVE,
@@ -267,12 +268,13 @@ typedef struct KLS_Conf {
     bool allow_zerocount_push; /**< If set, make the Koliseo accept push calls with a count of 0.*/
     bool growable; /**< If set, make the Koliseo grow when a out of memory for a push call. Not compatible with a non-owning Koliseo.*/
     bool ignore_hook_failures; /**< If set, make the Koliseo ignore hook failures.*/
+    bool ignore_base_align; /**< If set, make the Koliseo ignore base align for push calls.*/
     KLS_Push_Err_Handler* push_err_handler; /**< Used to pass custom error handler for push calls.*/
 } KLS_Conf;
 
-KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath, KLS_Push_Err_Handler push_err_handler);
+KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, bool ignore_base_align, FILE* log_fp, const char* log_filepath, KLS_Push_Err_Handler push_err_handler);
 
-KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath);
+KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, bool ignore_base_align, FILE* log_fp, const char* log_filepath);
 
 KLS_Alloc_Strat kls_alloc_strat_buf(char* buf);
 KLS_Alloc_Strat kls_alloc_strat_func(KLS_Alloc_Func_Meta meta);
@@ -309,13 +311,13 @@ extern KLS_Stats KLS_STATS_DEFAULT;
  * Defines a format string for KLS_Conf.
  * @see KLS_Conf_Arg()
  */
-#define KLS_Conf_Fmt "KLS_Conf { collect_stats: %i, verbose_lvl: %i, log_filepath: \"%s\", log_fp: %p, block_while_has_temp: %i, allow_zerocount_push: %i, growable: %i, ignore_hook_failures: %i }"
+#define KLS_Conf_Fmt "KLS_Conf { collect_stats: %i, verbose_lvl: %i, log_filepath: \"%s\", log_fp: %p, block_while_has_temp: %i, allow_zerocount_push: %i, growable: %i, ignore_hook_failures: %i, ignore_base_align: %i }"
 
 /**
  * Defines a format macro for KLS_Conf args.
  * @see KLS_Conf_Fmt
  */
-#define KLS_Conf_Arg(conf) (conf.collect_stats),(conf.verbose_lvl),(conf.log_filepath),(void*)(conf.log_fp),(conf.block_while_has_temp),(conf.allow_zerocount_push),(conf.growable),(conf.ignore_hook_failures)
+#define KLS_Conf_Arg(conf) (conf.collect_stats),(conf.verbose_lvl),(conf.log_filepath),(void*)(conf.log_fp),(conf.block_while_has_temp),(conf.allow_zerocount_push),(conf.growable),(conf.ignore_hook_failures),(conf.ignore_base_align)
 
 /**
  * Defines a format string for KLS_Stats.
@@ -339,6 +341,7 @@ extern KLS_Stats KLS_STATS_DEFAULT;
  */
 typedef struct Koliseo {
     char *data;	    /**< Points to data field.*/
+    ptrdiff_t base_align;   /**< Alignment of backing buffer. Determines max supported alignment.*/
     ptrdiff_t size;	/**< Size of data field.*/
     ptrdiff_t offset;	  /**< Current position of memory pointer.*/
     ptrdiff_t prev_offset;     /**< Previous position of memory pointer.*/
@@ -357,16 +360,16 @@ typedef struct Koliseo {
  * @see KLSArg()
  */
 #ifndef _WIN32
-#define KLSFmt "KLS {begin: %p, curr: %p, size: %li, offset: %li, has_temp: %i}"
+#define KLSFmt "KLS {begin: %p, curr: %p, size: %li, offset: %li, has_temp: %i, base_align: %td}"
 #else
-#define KLSFmt "KLS {begin: %p, curr: %p, size: %lli, offset: %lli, has_temp: %i}"
+#define KLSFmt "KLS {begin: %p, curr: %p, size: %lli, offset: %lli, has_temp: %i, base_align: %td}"
 #endif
 
 /**
  * Defines a format macro for Koliseo args.
  * @see KLSFmt
  */
-#define KLS_Arg(kls) (void*)(kls),(void*)((kls)+(kls->offset)),(kls->size),(kls->offset),(kls->has_temp)
+#define KLS_Arg(kls) (void*)(kls),(void*)((kls)+(kls->offset)),(kls->size),(kls->offset),(kls->has_temp),(kls->base_align)
 
 /**
  * Represents a savestate for a Koliseo.

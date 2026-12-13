@@ -6,6 +6,7 @@
 
 + [What is this thing?](#witt)
   + [Basic example](#basic_example)
+  + [Alignment](#alignment)
   + [Prerequisites](#prerequisites)
   + [Configuration](#config)
   + [Building](#building)
@@ -141,6 +142,21 @@ int main(void)
   ```
 
   For more documentation on the available functions, see [this section.](#docs)
+
+## Alignment <a name = "alignment"></a>
+
+  This library uses offset-based alignment, whose correctness has an upper limit in the backing memory alignment.
+
+  Address-based alignment needs `uintptr_t` and the conversion only guarantees a round-trip, so it's not used by default.
+
+  If you want to use address-based alignment, padding the pointer instead of the offset, you can build with `-DKLS_USE_ADDR_ALIGN`. This will disable checks on for overalign.
+
+  By default, `Koliseo` initialisation probes base alignment using `uintptr_t`, which means on platforms lacking support for that it only supports alignment of `1`.
+
+  When using `malloc` as a provider, support for fundamental alignment is guaranteed (`align <= KLS_ALIGNOF(max_align_t)`).
+  When using a static buffer, you can use `alignas` if you have support for it.
+
+  If you want to turn off the checks for overaligned requests without using address-based alignment, use `KLS_Conf.ignore_base_align`.
 
 ## Prerequisites <a name = "prerequisites"></a>
 

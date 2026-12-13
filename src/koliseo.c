@@ -25,6 +25,7 @@ KLS_Conf KLS_DEFAULT_CONF = {
     .log_fp = NULL,
     .growable = false,
     .ignore_hook_failures = false,
+    .ignore_base_align = false,
     .log_filepath = "",
     .push_err_handler =
 #ifndef KOLISEO_HAS_LOCATE
@@ -48,6 +49,7 @@ const char* kls_push_error_strings[KLS_PUSH_ERROR_TOTAL_ERRORS] = {
     [KLS_PUSH_SIZE_LT1] = "Size <1",
     [KLS_PUSH_ALIGN_LT1] = "Align <1",
     [KLS_PUSH_ALIGN_NOT_POW2] = "Align not power of 2",
+    [KLS_PUSH_OVERALIGNED] = "Requested align > buffer alignment",
     [KLS_PUSH_NEGATIVE_COUNT] = "Negative count",
     [KLS_PUSH_ZEROCOUNT] = "Zero count",
     [KLS_PUSH_WITH_TEMP_ACTIVE] = "Push with active temp session",
@@ -169,6 +171,23 @@ void KLS_Push_Err_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t available
                 KLS_Loc_Arg(loc),
                 caller_name,
                 align);
+#endif // KOLISEO_HAS_LOCATE
+    }
+    break;
+    case KLS_PUSH_OVERALIGNED: {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): align [%td] is greater than buffer alignment [%td].\n",
+                caller_name,
+                align,
+                kls->base_align);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): align [%td] is greater than buffer alignment [%td].\n",
+                KLS_Loc_Arg(loc),
+                caller_name,
+                align,
+                kls->base_align);
 #endif // KOLISEO_HAS_LOCATE
     }
     break;
@@ -326,7 +345,7 @@ void KLS_Push_Err_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t available
  * Passes custom error handlers for errors in push calls.
  * @see KLS_Conf
  */
-KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath, KLS_Push_Err_Handler push_err_handler)
+KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, bool ignore_base_align, FILE* log_fp, const char* log_filepath, KLS_Push_Err_Handler push_err_handler)
 {
     KLS_Conf res = {0};
     res.collect_stats = collect_stats;
@@ -335,6 +354,7 @@ KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_w
     res.allow_zerocount_push = allow_zerocount_push;
     res.growable = growable;
     res.ignore_hook_failures = ignore_hook_failures;
+    res.ignore_base_align = ignore_base_align;
     res.log_fp = log_fp;
     res.log_filepath = log_filepath;
 
@@ -355,9 +375,9 @@ KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_w
  * Used to prepare a KLS_Conf.
  * @see KLS_Conf
  */
-KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath)
+KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, bool ignore_base_align, FILE* log_fp, const char* log_filepath)
 {
-    return kls_conf_init_handled(collect_stats, verbose_lvl, block_while_has_temp, allow_zerocount_push, growable, ignore_hook_failures, log_fp, log_filepath, KLS_DEFAULT_ERR_HANDLER);
+    return kls_conf_init_handled(collect_stats, verbose_lvl, block_while_has_temp, allow_zerocount_push, growable, ignore_hook_failures, ignore_base_align, log_fp, log_filepath, KLS_DEFAULT_ERR_HANDLER);
 }
 
 /**
@@ -587,6 +607,22 @@ void kls_log(Koliseo *kls, const char *tag, const char *format, ...)
     }
 }
 
+ptrdiff_t kls__get_base_alignment(const char* buf)
+{
+    assert(buf);
+#ifdef UINTPTR_MAX
+    uintptr_t p = (uintptr_t)buf;
+    if (p == 0) return 1;
+    uintptr_t a = p & (uintptr_t)(0 - p);
+    if (a > PTRDIFF_MAX) {
+        return 1;
+    }
+    return (ptrdiff_t)a;
+#else
+    return 1;
+#endif
+}
+
 /**
  * Takes a ptrdiff_t size and an allocation strategy.
  * Additional arguments are for extensions.
@@ -685,6 +721,7 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
         kls_formatSize(size, h_size, sizeof(h_size));
         Koliseo *kls = p;
         kls->data = p;
+        kls->base_align = kls__get_base_alignment(p);
         kls->size = size;
         kls->offset = sizeof(*kls);
         kls->prev_offset = kls->offset;
@@ -1268,7 +1305,18 @@ KLS_Push_Result kls__advance_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t align, 
     while (current->next != NULL) {
         current = current->next;
     }
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+    assert(current->offset >= 0);
+    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current->data
+                   + (uintptr_t)current->offset;
+
+    const ptrdiff_t pad =
+        (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+    /* Require the backing buffer to satisfy the alignment invariant. */
     const ptrdiff_t pad = -current->offset & (align - 1);
+#endif
     *padding = pad;
     char *p = current->data + current->offset + pad;
     current->prev_offset = current->offset;
@@ -1328,8 +1376,24 @@ KLS_Push_Error kls__check_available_nogrow_dbg(Koliseo* kls, ptrdiff_t size, ptr
     while (current->next != NULL) {
         current = current->next;
     }
+#if !defined(UINTPTR_MAX) || !defined(KLS_USE_ADDR_ALIGN)
+    if (!kls->conf.ignore_base_align && align > current->base_align) {
+        return KLS_PUSH_OVERALIGNED;
+    }
+#endif
     const ptrdiff_t available = current->size - current->offset;
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+    assert(current->offset >= 0);
+    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current->data
+                   + (uintptr_t)current->offset;
+
+    const ptrdiff_t padding =
+        (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+    /* Require the backing buffer to satisfy the alignment invariant. */
     const ptrdiff_t padding = -current->offset & (align - 1);
+#endif
     if (count == 0) {
         if (!current->conf.allow_zerocount_push) {
             return KLS_PUSH_ZEROCOUNT;
@@ -1375,8 +1439,20 @@ KLS_Push_Error kls__check_available_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t 
     while (current->next != NULL) {
         current = current->next;
     }
+    assert(current->data);
 
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+    assert(current->offset >= 0);
+    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current->data
+                   + (uintptr_t)current->offset;
+
+    const ptrdiff_t padding =
+        (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+    /* Require the backing buffer to satisfy the alignment invariant. */
     const ptrdiff_t padding = -current->offset & (align - 1);
+#endif
 
     KLS_Push_Error e =
 #ifndef KOLISEO_HAS_LOCATE
@@ -1453,7 +1529,18 @@ KLS_Push_Result kls__temp_advance_dbg(Koliseo_Temp* kls_t, ptrdiff_t size, ptrdi
     while (current->next != NULL) {
         current = current->next;
     }
-    ptrdiff_t pad = -current->offset & (align - 1);
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+    assert(current->offset >= 0);
+    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current->data
+                   + (uintptr_t)current->offset;
+
+    const ptrdiff_t pad =
+        (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+    /* Require the backing buffer to satisfy the alignment invariant. */
+    const ptrdiff_t pad = -current->offset & (align - 1);
+#endif
     char *p = current->data + current->offset + pad;
     *padding = pad;
     current->prev_offset = current->offset;
@@ -1972,7 +2059,18 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
     }
     if (err != KLS_PUSH_OK) {
         const ptrdiff_t available = current->size - current->offset;
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+        assert(current->offset >= 0);
+        assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+        uintptr_t addr = (uintptr_t)current->data
+                       + (uintptr_t)current->offset;
+
+        const ptrdiff_t padding =
+            (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+        /* Require the backing buffer to satisfy the alignment invariant. */
         const ptrdiff_t padding = -current->offset & (align - 1);
+#endif
         const ptrdiff_t count = (err == KLS_REPUSH_NEGATIVE_OLD_COUNT ? old_count : new_count);
         if (current->conf.push_err_handler) {
 #ifndef KOLISEO_HAS_LOCATE
@@ -2148,7 +2246,18 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
     }
     if (err != KLS_PUSH_OK) {
         const ptrdiff_t available = current->size - current->offset;
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+        assert(current->offset >= 0);
+        assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+        uintptr_t addr = (uintptr_t)current->data
+                       + (uintptr_t)current->offset;
+
+        const ptrdiff_t padding =
+            (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+        /* Require the backing buffer to satisfy the alignment invariant. */
         const ptrdiff_t padding = -current->offset & (align - 1);
+#endif
         const ptrdiff_t count = (err == KLS_REPUSH_NEGATIVE_OLD_COUNT ? old_count : new_count);
         if (current->conf.push_err_handler) {
 #ifndef KOLISEO_HAS_LOCATE
@@ -2299,6 +2408,7 @@ void print_kls_2file(FILE *fp, const Koliseo *kls)
         fprintf(fp, "\n[INFO] Stats: { " KLS_Stats_Fmt " }\n",
                 KLS_Stats_Arg(kls->stats));
         fprintf(fp, "\n[KLS] Size: { %td }\n", kls->size);
+        fprintf(fp, "\n[KLS] Base align: { %td }\n", kls->base_align);
         char human_size[200];
         char curr_size[200];
         kls_formatSize(kls->size, human_size, sizeof(human_size));
@@ -2648,18 +2758,34 @@ void *kls_pop(Koliseo *kls, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count)
         fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo was NULL.\n", __func__);
         return NULL;
     }
-    ptrdiff_t padding = -kls->offset & (align - 1);
+    Koliseo* current = kls;
+    while (current->next) {
+        current = current->next;
+    }
+    assert(current->data);
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+    assert(current->offset >= 0);
+    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current->data
+                   + (uintptr_t)current->offset;
+
+    const ptrdiff_t padding =
+        (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+    /* Require the backing buffer to satisfy the alignment invariant. */
+    const ptrdiff_t padding = -current->offset & (align - 1);
+#endif
     if (count > PTRDIFF_MAX / size
-        || (kls->size + kls->offset) < (size * count)) {
+        || (current->size + current->offset) < (size * count)) {
         fprintf(stderr, "[KLS] Failed %s() call.\n", __func__);
         return NULL;
     }
-    char *p = kls->data + kls->offset - padding - size * count;
-    kls->prev_offset = kls->offset;
-    kls->offset -= padding + size * count;
+    char *p = current->data + current->offset - padding - size * count;
+    current->prev_offset = current->offset;
+    current->offset -= padding + size * count;
 #ifdef KLS_DEBUG_CORE
-    kls_log(kls, "KLS", "Popped (%td) for KLS. Curr offset: { %p }",
-            size, kls->data + kls->offset);
+    kls_log(current, "KLS", "Popped (%td) for KLS. Curr offset: { %p }",
+            size, current->data + current->offset);
 #endif
     if (kls->conf.collect_stats) {
         kls->stats.tot_pops += 1;
@@ -2689,17 +2815,33 @@ void *kls_temp_pop(Koliseo_Temp *t_kls, ptrdiff_t size, ptrdiff_t align,
                 __func__);
         return NULL;
     }
-    ptrdiff_t padding = -kls->offset & (align - 1);
+    Koliseo* current = kls;
+    while (current->next) {
+        current = current->next;
+    }
+    assert(current->data);
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+    assert(current->offset >= 0);
+    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current->data
+                   + (uintptr_t)current->offset;
+
+    const ptrdiff_t padding =
+        (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+    /* Require the backing buffer to satisfy the alignment invariant. */
+    const ptrdiff_t padding = -current->offset & (align - 1);
+#endif
     if (count > PTRDIFF_MAX / size
-        || (kls->size + kls->offset) < (size * count)) {
+        || (current->size + current->offset) < (size * count)) {
         fprintf(stderr, "[KLS] Failed %s() call.\n", __func__);
         return NULL;
     }
-    char *p = kls->data + kls->offset - padding - size * count;
-    kls->prev_offset = kls->offset;
-    kls->offset -= padding + size * count;
+    char *p = current->data + current->offset - padding - size * count;
+    current->prev_offset = current->offset;
+    current->offset -= padding + size * count;
 #ifdef KLS_DEBUG_CORE
-    kls_log(kls, "KLS", "Popped (%td) for Temp_KLS. Curr offset: { %p }.", size, kls->data + kls->offset);
+    kls_log(current, "KLS", "Popped (%td) for Temp_KLS. Curr offset: { %p }.", size, kls->data + kls->offset);
 #endif
     if (kls->conf.collect_stats) {
         kls->stats.tot_temp_pops += 1;

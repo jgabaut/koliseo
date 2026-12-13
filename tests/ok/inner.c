@@ -12,7 +12,7 @@ int main(void)
     //Init the arena
     Koliseo* kls = kls_new(KLS_DEFAULT_SIZE);
     if (!kls) return 1;
-    char* buf = KLS_PUSH_ARR(kls, char, KLS_DEFAULT_SIZE/2);
+    char* buf = kls_push_zero(kls, sizeof(char), KLS_ALIGNOF(max_align_t), KLS_DEFAULT_SIZE/2, NULL);
     if (!buf) {
         kls_free(kls);
         return 1;
