@@ -129,6 +129,19 @@ void KLS_Push_Err_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t available
         return;
     }
     break;
+    case KLS_PUSH_NULL: {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): NULL input.\n",
+                caller_name);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): NULL input.\n",
+                KLS_Loc_Arg(loc),
+                caller_name);
+#endif // KOLISEO_HAS_LOCATE
+    }
+    break;
     case KLS_PUSH_SIZE_LT1: {
 #ifndef KOLISEO_HAS_LOCATE
         fprintf(stderr,
@@ -1817,6 +1830,7 @@ char* kls_vsprintf(Koliseo* kls, const char* fmt, va_list args)
 char* kls_vsprintf_dbg(Koliseo* kls, Koliseo_Loc loc, const char* fmt, va_list args)
 #endif // KOLISEO_HAS_LOCATE
 {
+    assert(kls);
     va_list args_copy;
     va_copy(args_copy, args);
     int len = vsnprintf(NULL, 0, fmt, args);
@@ -1826,6 +1840,10 @@ char* kls_vsprintf_dbg(Koliseo* kls, Koliseo_Loc loc, const char* fmt, va_list a
     KLS_Push_Error error = 0;
     char* str = kls_push_zero_ext_dbg(kls, sizeof(char), KLS_ALIGNOF(char), len+1, &error, loc);
 #endif // KOLISEO_HAS_LOCATE
+    if (!str) {
+        va_end(args_copy);
+        return NULL;
+    }
     vsnprintf(str, len+1, fmt, args_copy);
     va_end(args_copy);
     return str;
@@ -1930,6 +1948,10 @@ char* kls_temp_vsprintf_dbg(Koliseo_Temp* kls_t, Koliseo_Loc loc, const char* fm
     KLS_Push_Error error = 0;
     char* str = kls_temp_push_zero_ext_dbg(kls_t, sizeof(char), KLS_ALIGNOF(char), len+1, &error, loc);
 #endif // KOLISEO_HAS_LOCATE
+    if (!str) {
+        va_end(args_copy);
+        return NULL;
+    }
     vsnprintf(str, len+1, fmt, args_copy);
     va_end(args_copy);
     return str;

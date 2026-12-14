@@ -90,26 +90,26 @@ typedef void*(kls_alloc_func)(size_t); /**< Used to select an allocation functio
 typedef void(kls_free_func)(void*); /**< Used to select a free function for the arena's backing memory.*/
 
 typedef enum KLS_Alloc_Strat_Mode {
-    KLS_ALLOC_MODE_FUNC,
-    KLS_ALLOC_MODE_MEM,
+    KLS_ALLOC_MODE_FUNC, /**< Used with KLS_Alloc_Func_Meta for malloc-like allocation.*/
+    KLS_ALLOC_MODE_MEM, /**< Used with a memory buffer. Implies non-owning usage, so kls_free will not try to free the buffer.*/
 } KLS_Alloc_Strat_Mode; /**< Used to define allocation mode for KLS_Alloc_Strat.*/
 
 typedef struct KLS_Alloc_Func_Meta {
-    kls_alloc_func* alloc_func;
-    kls_free_func* free_func;
-    bool owning;
+    kls_alloc_func* alloc_func; /**< Malloc-like function pointer to use.*/
+    kls_free_func* free_func; /**< free-like function pointer to use.*/
+    bool owning; /**< Defines if the Koliseo owns the memory buffer. If false, kls_free will not try to free the buffer.*/
 } KLS_Alloc_Func_Meta; /**< Used to define a KLS_Alloc_Strat with mode KLS_ALLOC_MODE_FUNC.*/
 
 typedef struct KLS_Alloc_Strat {
-    KLS_Alloc_Strat_Mode mode;
-    KLS_Alloc_Func_Meta func;
-    void* mem;
-    ptrdiff_t align;
+    KLS_Alloc_Strat_Mode mode; /**< Defines the allocation mode.*/
+    KLS_Alloc_Func_Meta func; /**< Metadata for malloc-like allocation, used with KLS_ALLOC_MODE_FUNC.*/
+    void* mem; /**< Pointer to memory buffer, used with mode KLS_ALLOC_MODE_MEM.*/
+    ptrdiff_t align; /**< Alignment of the backing buffer. If set to 0, kls__deduce_align() will be used.*/
 } KLS_Alloc_Strat; /**< Used to define an allocation strategy.*/
 
-#define STRINGIFY_2(x) #x
+#define KLS_STRINGIFY_2(x) #x
 
-#define STRINGIFY(x) STRINGIFY_2(x)
+#define KLS_STRINGIFY(x) KLS_STRINGIFY_2(x)
 
 #define KLS_MAX(a, b) ((a) > (b) ? (a) : (b))
 
@@ -694,7 +694,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
  */
 #define KLS_PUSH_NAMED(kls, type, name, desc) KLS_PUSH_NAMED_WITH_ERR((kls), type, (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
 
-#define KLS_PUSH_EX_WITH_ERR(kls, type, name, errbuf) KLS_PUSH_NAMED_WITH_ERR((kls), type, (name), STRINGIFY(type), (errbuf))
+#define KLS_PUSH_EX_WITH_ERR(kls, type, name, errbuf) KLS_PUSH_NAMED_WITH_ERR((kls), type, (name), KLS_STRINGIFY(type), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo, and assign a name to the region item.
@@ -709,7 +709,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
  */
 #define KLS_PUSH_TYPED(kls, type, region_type, name, desc) KLS_PUSH_TYPED_WITH_ERR((kls), type, (region_type), (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
 
-#define KLS_PUSH_TYPED_EX_WITH_ERR(kls, type, region_type, name, errbuf) KLS_PUSH_TYPED_WITH_ERR((kls), type, (region_type), (name), STRINGIFY(type), (errbuf))
+#define KLS_PUSH_TYPED_EX_WITH_ERR(kls, type, region_type, name, errbuf) KLS_PUSH_TYPED_WITH_ERR((kls), type, (region_type), (name), KLS_STRINGIFY(type), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo, and assign a type and a name to the region item.
@@ -823,7 +823,7 @@ void print_dbg_temp_kls(const Koliseo_Temp * t_kls);
  */
 #define KLS_PUSH_T_NAMED(kls_temp, type, name, desc) KLS_PUSH_T_NAMED_WITH_ERR((kls_temp), type, (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
 
-#define KLS_PUSH_T_EX_WITH_ERR(kls_temp, type, name, errbuf) KLS_PUSH_T_NAMED_WITH_ERR((kls_temp), type, (name), STRINGIFY(type), (errbuf))
+#define KLS_PUSH_T_EX_WITH_ERR(kls_temp, type, name, errbuf) KLS_PUSH_T_NAMED_WITH_ERR((kls_temp), type, (name), KLS_STRINGIFY(type), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo_Temp, and assign a name to the region item.
@@ -838,7 +838,7 @@ void print_dbg_temp_kls(const Koliseo_Temp * t_kls);
  */
 #define KLS_PUSH_T_TYPED(kls_temp, type, region_type, name, desc) KLS_PUSH_T_TYPED_WITH_ERR((kls_temp), type, (region_type), (name), (desc), KLS_DEFAULT_PUSH_ERRBUF)
 
-#define KLS_PUSH_T_TYPED_EX_WITH_ERR(kls_temp, type, region_type, name, errbuf) KLS_PUSH_T_TYPED_WITH_ERR((kls_temp), type, (region_type), (name), STRINFIGY(type), (errbuf))
+#define KLS_PUSH_T_TYPED_EX_WITH_ERR(kls_temp, type, region_type, name, errbuf) KLS_PUSH_T_TYPED_WITH_ERR((kls_temp), type, (region_type), (name), KLS_STRINFIGY(type), (errbuf))
 
 /**
  * Macro used to request memory from a Koliseo_Temp, and assign a type and a name to the region item.
