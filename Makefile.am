@@ -18,6 +18,7 @@ INSTALLER_LOG_FILE = "./installer.log"
 PACK_NAME = $(SHARED_LIB)-$(VERSION)-$(OS)-$(MACHINE)
 
 TEMPLATES_DIR = "./templates"
+CXXCOMP ?= g++
 
 # Source files
 demo_SOURCES = static/demo.c static/kls_banner.c
@@ -180,6 +181,11 @@ bad_size.k:
 	$(CCOMP) tests/error/bad_size.c src/koliseo.c -o tests/error/bad_size.k -DKLS_DEBUG_CORE
 	@echo -e "\n\033[1;32mDone.\e[0m"
 
+cxx.k:
+	@echo -en "Building cxx.k test"
+	$(CXXCOMP) tests/ok/cxx.cpp src/koliseo.c -o tests/ok/cxx.k -DKLS_DEBUG_CORE -Wall -Wextra -Wpedantic
+	@echo -e "\n\033[1;32mDone.\e[0m"
+
 many_regions.k:
 	@echo -en "Building many_regions.k test"
 	$(CCOMP) tests/error/many_regions.c src/kls_region.c -o tests/error/many_regions.k
@@ -295,7 +301,7 @@ kstr_test.k:
 	$(CCOMP) tests/ok/kstr_test.c src/koliseo.c -o tests/ok/kstr_test.k -DKLS_DEBUG_CORE
 	@echo -e "\n\033[1;32mDone.\e[0m"
 
-tests: bad_new_size.k bad_count.k bad_size.k zero_count.k zero_count_err.k basic_run.k addr_align.k inner.k inner_temp.k growable.k growable_temp.k growable_repush.k growable_temp_repush.k oom.k oom_temp.k basic_gulp.k kstr_gulp.k kstr_test.k big_size.k huge.k many_regions.k many_temp_regions.k many_regions_named.k many_temp_regions_named.k many_regions_typed.k many_temp_regions_typed.k ./anvil
+tests: bad_new_size.k bad_count.k bad_size.k zero_count.k zero_count_err.k basic_run.k addr_align.k inner.k inner_temp.k growable.k growable_temp.k growable_repush.k growable_temp_repush.k oom.k oom_temp.k basic_gulp.k kstr_gulp.k kstr_test.k big_size.k huge.k cxx.k many_regions.k many_temp_regions.k many_regions_named.k many_temp_regions_named.k many_regions_typed.k many_temp_regions_typed.k ./anvil
 
 anviltest: tests
 	@echo -en "Running anvil tests.\n"

@@ -44,7 +44,7 @@
   - Optional extra features (see [this section](#extra_features))
 
   If you compile it without defining any special macros, you will get the basic functionality.
-  It uses some `C11` features (`_Alignof`, `max_align_t`) with common fallbacks, so it should build on most `C99` compilers.
+  It uses some `C11` features (`_Alignof`, `max_align_t`) with common fallbacks, so it should build on most `C99/C++99` compilers.
 
 ## Basic example <a name = "basic_example"></a>
 

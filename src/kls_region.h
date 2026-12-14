@@ -60,13 +60,6 @@ typedef enum KLS_RegList_Alloc_Backend {
 } KLS_RegList_Alloc_Backend;
 
 /**
- * Defines strings for KLS_RegList_Alloc_Backend values.
- * @see KLS_RegList_Alloc_Backend
- * @see kls_reglist_backend_string()
- */
-extern const char* kls_reglist_backend_strings[KLS_REGLIST_TOTAL_BACKENDS];
-
-/**
  * Returns the string corresponding to passed kls_be.
  * @see KLS_RegList_Alloc_Backend
  * @see kls_reglist_backend_strings
@@ -131,7 +124,7 @@ bool KLS_autoregion_on_temp_repush_last(struct Koliseo_Temp* t_kls, ptrdiff_t pa
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KLS_DEFAULT_HOOKS
-#define KLS_DEFAULT_HOOKS (KLS_Hooks) { \
+#define KLS_DEFAULT_HOOKS KLS_CLIT(KLS_Hooks) { \
         .on_new_handler = &KLS_autoregion_on_new, \
         .on_free_handler = &KLS_autoregion_on_free, \
         .on_push_handler =  &KLS_autoregion_on_push, \

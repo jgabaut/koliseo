@@ -20,27 +20,21 @@
 // use our redefined KLS_DEFAULT_HOOKS
 #include "koliseo.c"
 
-const char* kls_reglist_backend_strings[KLS_REGLIST_TOTAL_BACKENDS] = {
-    [KLS_REGLIST_ALLOC_LIBC] = "LIBC",
-    [KLS_REGLIST_ALLOC_KLS_BASIC] = "KLS_BASIC",
-    [KLS_REGLIST_ALLOC_KLS] = "KLS",
-};
-
 static const KLS_Conf KLS_DEFAULT_CONF__ = {
     .collect_stats = 0,
     .verbose_lvl = 0,
+    .log_fp = NULL,
+    .log_filepath = "",
     .block_while_has_temp = 1,
     .allow_zerocount_push = 0,
-    .log_fp = NULL,
     .growable = 0,
     .ignore_hook_failures = false,
     .ignore_base_align = false,
-    .log_filepath = "",
     .push_err_handler =
 #ifndef KOLISEO_HAS_LOCATE
-    &KLS_Push_Err_default_handler__,
+        &KLS_Push_Err_default_handler__,
 #else
-    &KLS_Push_Err_default_handler_dbg__,
+        &KLS_Push_Err_default_handler_dbg__,
 #endif // KOLISEO_HAS_LOCATE
 }; /**< Inner config used for any Koliseo used to host the regions for another Koliseo in the KLS_BASIC config.*/
 
@@ -48,16 +42,13 @@ const char* kls_reglist_backend_string(KLS_RegList_Alloc_Backend kls_be)
 {
     switch(kls_be) {
     case KLS_REGLIST_ALLOC_LIBC:
+        return "LIBC";
     case KLS_REGLIST_ALLOC_KLS_BASIC:
-    case KLS_REGLIST_ALLOC_KLS: {
-        return kls_reglist_backend_strings[kls_be];
-    }
-    break;
-    default: {
-        fprintf(stderr,"%s():    Unexpected kls_be: {%i}.\n", __func__, kls_be);
-        return "";
-    }
-    break;
+        return "KLS_BASIC";
+    case KLS_REGLIST_ALLOC_KLS:
+        return "KLS";
+    default:
+        return "Unknown error";
     }
 }
 
@@ -984,7 +975,7 @@ static inline bool kls__temp_autoregion(const char* caller, Koliseo_Temp* t_kls,
         reg->end_offset = kls->offset;
         reg->size = reg->end_offset - reg->begin_offset;
         reg->padding = padding;
-        reg->type = KLS_None;
+        reg->type = region_type;
         strncpy(reg->name, region_name,
                 name_len);
         reg->name[name_len] = '\0';
@@ -1196,19 +1187,34 @@ bool KLS_autoregion_on_new(struct Koliseo* kls)
     if (kls->extension_data == NULL) { // Need to init kls extension data
         kls->extension_data = KLS_DEFAULT_ALLOCF(sizeof(KLS_Autoregion_Extension_Data));
         KLS_Autoregion_Extension_Data* data_pt = (KLS_Autoregion_Extension_Data*) kls->extension_data;
-        (*data_pt) = (KLS_Autoregion_Extension_Data) {
-            .conf = (KLS_Autoregion_Extension_Conf) {
+        (*data_pt) = KLS_CLIT(KLS_Autoregion_Extension_Data) {
+            .regs = NULL,
+            .reglist_kls = NULL,
+            .max_regions_kls_alloc_basic = 0,
+            .t_regs = NULL,
+            .t_reglist_kls = NULL,
+            .conf = KLS_CLIT(KLS_Autoregion_Extension_Conf) {
                 .kls_autoset_regions = KLS_AUTOREGION_AUTOSET_DEFAULT,
                 .kls_reglist_alloc_backend = KLS_AUTOREGION_ALLOC_DEFAULT,
                 .kls_reglist_kls_size = KLS_AUTOREGION_REGLIST_SIZE_DEFAULT,
                 .kls_autoset_temp_regions = KLS_AUTOREGION_AUTOSET_TEMP_DEFAULT,
                 .tkls_reglist_alloc_backend = KLS_AUTOREGION_ALLOC_TEMP_DEFAULT,
                 .tkls_reglist_kls_size = KLS_AUTOREGION_REGLIST_TEMP_SIZE_DEFAULT
-            }
+            },
         };
     }
 
     KLS_Autoregion_Extension_Data *data_pt = (KLS_Autoregion_Extension_Data*) kls->extension_data;
+    KLS_Hooks empty_hooks = KLS_CLIT(KLS_Hooks) {
+        .on_new_handler = NULL,
+        .on_free_handler = NULL,
+        .on_push_handler = NULL,
+        .on_repush_last_handler = NULL,
+        .on_temp_start_handler = NULL,
+        .on_temp_free_handler = NULL,
+        .on_temp_push_handler = NULL,
+        .on_temp_repush_last_handler = NULL,
+    };
     if (data_pt->conf.kls_autoset_regions == 1) {
 #ifdef KLS_DEBUG_CORE
         kls_log(kls, "KLS", "Init of KLS_Region_List for kls.");
@@ -1221,8 +1227,7 @@ bool KLS_autoregion_on_new(struct Koliseo* kls)
         break;
         case KLS_REGLIST_ALLOC_KLS_BASIC: {
             Koliseo *reglist_kls = NULL;
-            KLS_Hooks ext = {0};
-            reglist_kls = kls_new_conf_ext(data_pt->conf.kls_reglist_kls_size, KLS_DEFAULT_CONF__, ext, NULL);
+            reglist_kls = kls_new_conf_ext(data_pt->conf.kls_reglist_kls_size, KLS_DEFAULT_CONF__, empty_hooks, NULL);
             data_pt->reglist_kls = reglist_kls;
             data_pt->max_regions_kls_alloc_basic =
                 kls_get_maxRegions_KLS_BASIC(kls);
@@ -1231,8 +1236,7 @@ bool KLS_autoregion_on_new(struct Koliseo* kls)
         break;
         case KLS_REGLIST_ALLOC_KLS: {
             Koliseo *reglist_kls = NULL;
-            KLS_Hooks ext = {0};
-            reglist_kls = kls_new_conf_ext(data_pt->conf.kls_reglist_kls_size, KLS_DEFAULT_CONF__, ext, NULL);
+            reglist_kls = kls_new_conf_ext(data_pt->conf.kls_reglist_kls_size, KLS_DEFAULT_CONF__, empty_hooks, NULL);
             reglist_kls->conf.growable = 1;
             data_pt->reglist_kls = reglist_kls;
             kls_header = (KLS_Region *) KLS_PUSH(data_pt->reglist_kls, KLS_Region);
@@ -1320,7 +1324,7 @@ bool KLS_autoregion_on_push(struct Koliseo* kls, ptrdiff_t padding, const char* 
         int region_type;
     };
     if (user) {
-        struct KLS_EXTENSION_AR_DEFAULT_ARGS *ar_args = user;
+        struct KLS_EXTENSION_AR_DEFAULT_ARGS *ar_args = (struct KLS_EXTENSION_AR_DEFAULT_ARGS*) user;
 #ifndef KOLISEO_HAS_LOCATE
         if (!kls__autoregion(caller, kls, padding, ar_args->region_name, strlen(ar_args->region_name), ar_args->region_desc, strlen(ar_args->region_desc), ar_args->region_type)) {
 #else
@@ -1347,6 +1351,8 @@ bool KLS_autoregion_on_repush_last(struct Koliseo* kls, ptrdiff_t padding, const
 #endif // KOLISEO_HAS_LOCATE
 {
     assert(kls != NULL);
+    (void)padding;
+    (void)caller;
     if (kls->extension_data == NULL) {
         return false;
     }
@@ -1362,7 +1368,7 @@ bool KLS_autoregion_on_repush_last(struct Koliseo* kls, ptrdiff_t padding, const
     KLS_Region *reg = kls_rl_head(l);
     assert(reg->origin == kls);
     if (user) {
-        struct KLS_EXTENSION_AR_DEFAULT_ARGS *ar_args = user;
+        struct KLS_EXTENSION_AR_DEFAULT_ARGS *ar_args = (struct KLS_EXTENSION_AR_DEFAULT_ARGS*)user;
         reg->end_offset = kls->offset;
         reg->size = reg->end_offset - reg->begin_offset;
         reg->type = ar_args->region_type;
@@ -1383,6 +1389,16 @@ bool KLS_autoregion_on_temp_start(struct Koliseo_Temp* t_kls)
     Koliseo* kls = t_kls->kls;
     assert(kls != NULL);
     KLS_Autoregion_Extension_Data *data_pt = (KLS_Autoregion_Extension_Data*) kls->extension_data;
+    KLS_Hooks empty_hooks = KLS_CLIT(KLS_Hooks) {
+        .on_new_handler = NULL,
+        .on_free_handler = NULL,
+        .on_push_handler = NULL,
+        .on_repush_last_handler = NULL,
+        .on_temp_start_handler = NULL,
+        .on_temp_free_handler = NULL,
+        .on_temp_push_handler = NULL,
+        .on_temp_repush_last_handler = NULL,
+    };
     if (data_pt->conf.kls_autoset_temp_regions == 1) {
 #ifdef KLS_DEBUG_CORE
         kls_log(kls, "KLS", "Init of KLS_Region_List for temp kls.");
@@ -1395,8 +1411,7 @@ bool KLS_autoregion_on_temp_start(struct Koliseo_Temp* t_kls)
         break;
         case KLS_REGLIST_ALLOC_KLS_BASIC: {
             Koliseo *t_reglist_kls = NULL;
-            KLS_Hooks ext = {0};
-            t_reglist_kls = kls_new_conf_ext(data_pt->conf.kls_reglist_kls_size, KLS_DEFAULT_CONF__, ext, NULL);
+            t_reglist_kls = kls_new_conf_ext(data_pt->conf.kls_reglist_kls_size, KLS_DEFAULT_CONF__, empty_hooks, NULL);
             data_pt->t_reglist_kls = t_reglist_kls;
             data_pt->max_regions_kls_alloc_basic =
                 kls_get_maxRegions_KLS_BASIC(kls);
@@ -1405,8 +1420,7 @@ bool KLS_autoregion_on_temp_start(struct Koliseo_Temp* t_kls)
         break;
         case KLS_REGLIST_ALLOC_KLS: {
             Koliseo *t_reglist_kls = NULL;
-            KLS_Hooks ext = {0};
-            t_reglist_kls = kls_new_conf_ext(data_pt->conf.kls_reglist_kls_size, KLS_DEFAULT_CONF__, ext, NULL);
+            t_reglist_kls = kls_new_conf_ext(data_pt->conf.kls_reglist_kls_size, KLS_DEFAULT_CONF__, empty_hooks, NULL);
             t_reglist_kls->conf.growable = 1;
             data_pt->t_reglist_kls = t_reglist_kls;
             temp_kls_header = (KLS_Region *) KLS_PUSH(data_pt->t_reglist_kls, KLS_Region);
@@ -1511,7 +1525,7 @@ bool KLS_autoregion_on_temp_push(struct Koliseo_Temp* t_kls, ptrdiff_t padding, 
         int region_type;
     };
     if (user) {
-        struct KLS_EXTENSION_AR_DEFAULT_ARGS *ar_args = user;
+        struct KLS_EXTENSION_AR_DEFAULT_ARGS *ar_args = (struct KLS_EXTENSION_AR_DEFAULT_ARGS*) user;
 #ifndef KOLISEO_HAS_LOCATE
         if (!kls__temp_autoregion(caller, t_kls, padding, ar_args->region_name, strlen(ar_args->region_name), ar_args->region_desc, strlen(ar_args->region_desc), ar_args->region_type)) {
 #else
@@ -1538,6 +1552,8 @@ bool KLS_autoregion_on_temp_repush_last(struct Koliseo_Temp* t_kls, ptrdiff_t pa
 #endif // KOLISEO_HAS_LOCATE
 {
     assert(t_kls != NULL);
+    (void)padding;
+    (void)caller;
     Koliseo* kls = t_kls->kls;
     assert(kls != NULL);
     if (kls->extension_data == NULL) {
@@ -1555,7 +1571,7 @@ bool KLS_autoregion_on_temp_repush_last(struct Koliseo_Temp* t_kls, ptrdiff_t pa
     KLS_Region *reg = kls_rl_head(l);
     assert(reg->origin == kls);
     if (user) {
-        struct KLS_EXTENSION_AR_DEFAULT_ARGS *ar_args = user;
+        struct KLS_EXTENSION_AR_DEFAULT_ARGS *ar_args = (struct KLS_EXTENSION_AR_DEFAULT_ARGS*) user;
         reg->end_offset = kls->offset;
         reg->size = reg->end_offset - reg->begin_offset;
         reg->type = ar_args->region_type;

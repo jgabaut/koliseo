@@ -22,6 +22,7 @@
 - Drop `templates/kls_pit.h`
 - Drop transitory `KLS_OPTIONAL_PANIC`
 - `KLS_PANIC` is now always defined if user does not override it
+- Drop `kls_push_error_strings`
 - Prefix `STRINGIFY()` macros with `KLS_`
 - Bump `invil` to `0.2.34`
 - Bump `amboso` to `2.2.0`

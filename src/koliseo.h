@@ -33,7 +33,10 @@
 #define KOLISEO_H_
 
 #if defined(__cplusplus)
+#define KLS_CLIT(type) type
 extern "C" {
+#else
+#define KLS_CLIT(type) (type)
 #endif // __cplusplus
 
 #include <stdio.h>
@@ -247,7 +250,16 @@ typedef struct KLS_Hooks {
  * @see KLS_Hooks
  */
 #ifndef KLS_DEFAULT_HOOKS
-#define KLS_DEFAULT_HOOKS (KLS_Hooks){0}
+#define KLS_DEFAULT_HOOKS KLS_CLIT(KLS_Hooks) { \
+    .on_new_handler = NULL, \
+    .on_free_handler = NULL, \
+    .on_push_handler = NULL, \
+    .on_repush_last_handler = NULL, \
+    .on_temp_start_handler = NULL, \
+    .on_temp_free_handler = NULL, \
+    .on_temp_push_handler = NULL, \
+    .on_temp_repush_last_handler = NULL, \
+}
 #endif // KLS_DEFAULT_HOOKS
 
 /**
@@ -390,11 +402,6 @@ typedef struct Koliseo_Temp {
     ptrdiff_t prev_offset;     /**< Previous position of memory pointer.*/
 } Koliseo_Temp;
 
-/**
- * Error strings for KLS_Push_Error.
- */
-extern const char* kls_push_error_strings[KLS_PUSH_ERROR_TOTAL_ERRORS];
-
 const char* kls_push_error_to_string(KLS_Push_Error e);
 
 #ifdef KOLISEO_HAS_PUSH_ERRBUF
@@ -498,13 +505,14 @@ typedef union {
 #endif
 
 #ifndef KLS_DEFAULT_ALLOC_STRAT
-#define KLS_DEFAULT_ALLOC_STRAT (KLS_Alloc_Strat) { \
+#define KLS_DEFAULT_ALLOC_STRAT KLS_CLIT(KLS_Alloc_Strat) { \
         .mode = KLS_ALLOC_MODE_FUNC, \
-        .func = (KLS_Alloc_Func_Meta) { \
+        .func = KLS_CLIT(KLS_Alloc_Func_Meta) { \
             .alloc_func = KLS_DEFAULT_ALLOCF, \
             .free_func = KLS_DEFAULT_FREEF, \
             .owning = KLS_DEFAULT_ALLOC_OWNING, \
         }, \
+        .mem = NULL, \
         .align = KLS_DEFAULT_ALLOC_ALIGNMENT, \
     }
 #endif // KLS_DEFAULT_ALLOC_STRAT
@@ -595,7 +603,7 @@ char* kls_sprintf_dbg(Koliseo* kls, Koliseo_Loc loc, const char* fmt, ...);
 #define kls_sprintf(kls, fmt, ...) kls_sprintf_dbg((kls), KLS_HERE, (fmt), __VA_ARGS__)
 #endif // KOLISEO_HAS_LOCATE
 
-bool kls_contains_pointer(const Koliseo *kls, const void *ptr);
+bool kls_contains_pointer(const Koliseo *kls, const char *ptr);
 
 #ifndef KOLISEO_HAS_LOCATE
 void *kls_repush(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
@@ -926,4 +934,3 @@ char** kls_t_strdup_arr(Koliseo_Temp* t_kls, size_t count, char** source);
 }
 #endif // __cplusplus
 #endif //KOLISEO_H_
-
