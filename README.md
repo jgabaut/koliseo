@@ -6,6 +6,7 @@
 
 + [What is this thing?](#witt)
   + [Basic example](#basic_example)
+  + [Signed sizes](#signed_sizes)
   + [Alignment](#alignment)
   + [Prerequisites](#prerequisites)
   + [Configuration](#config)
@@ -14,6 +15,7 @@
     + [Debug](#extra_debug)
     + [Thread-local push error buffer](#extra_push_errbuf)
     + [Optional abort](#extra_paranoid)
+    + [Optional address alignment](#extra_addr_align)
     + [Locate](#extra_locate)
     + [Gulp](#extra_gulp)
     + [Region](#extra_region)
@@ -35,13 +37,14 @@
   - A dedicated temporary arena `Koliseo_Temp` API
   - Support for `ASan` checks on arena memory usage
   - Support for optional chaining of arenas on space exhaustion
-  - Customizable error handlers (see [this section](#errors))
+  - Customizable error handling (see [this section](#errors))
   - Customizable extension slot (see [this section](#extensions))
     - See the [region](#extra_region) section for an example
   - Customizable templates for data structs using the arena (see [this section](#templates))
   - Optional extra features (see [this section](#extra_features))
 
   If you compile it without defining any special macros, you will get the basic functionality.
+  It uses some `C11` features (`_Alignof`, `max_align_t`) with common fallbacks, so it should build on most `C99` compilers.
 
 ## Basic example <a name = "basic_example"></a>
 
@@ -143,6 +146,10 @@ int main(void)
 
   For more documentation on the available functions, see [this section.](#docs)
 
+## Signed sizes <a name = "signed_sizes"></a>
+
+  This library uses signed sizes (`ptrdiff_t`), meaning it does not support sizes above `PTRDIFF_MAX`. Trying to use one should result in an error.
+
 ## Alignment <a name = "alignment"></a>
 
   This library uses offset-based alignment, whose correctness has an upper limit in the backing memory alignment.
@@ -151,7 +158,8 @@ int main(void)
 
   If you want to use address-based alignment, padding the pointer instead of the offset, you can build with `-DKLS_USE_ADDR_ALIGN`. This will disable checks on for overalign.
 
-  By default, `Koliseo` initialisation probes base alignment using `uintptr_t`, which means on platforms lacking support for that it only supports alignment of `1`.
+  Users can use `KLS_Alloc_Strat.align` to pass in the alignment themselves.
+  When that field is `0`, `Koliseo` initialisation probes base alignment using `uintptr_t`, which means on platforms lacking support for that it only supports alignment of `1`.
 
   When using `malloc` as a provider, support for fundamental alignment is guaranteed (`align <= KLS_ALIGNOF(max_align_t)`).
   When using a static buffer, you can use `alignas` if you have support for it.
@@ -223,6 +231,12 @@ int main(void)
 
   Optional `abort()` just before returning `NULL` from a `push`/`repush` call.
 
+### Optional address alignment <a name = "extra_addr_align"></a>
+
+  Optional usage of `uintptr_t` conversion for aligning returned pointers independently of backing buffer alignment.
+
+  For more details, see the [alignment](#alignment) section.
+
 ### Locate <a name = "extra_locate"></a>
 
   Improved diagnostics with source location for errors and logs.
@@ -291,6 +305,7 @@ int main(void)
   - Locate: `KOLISEO_HAS_LOCATE`
   - Thread-local push error buffer: `KOLISEO_HAS_DEFAULT_PUSH_ERRBUF`
   - Gulp: `KOLISEO_HAS_GULP` :construction: (After 0.5, this macro is no longer used) :construction:
+  - Address alignment: `KLS_USE_ADDR_ALIGN`
   - Experimental: `KOLISEO_HAS_EXPER`
 
 ## Error handling <a name = "errors"></a>

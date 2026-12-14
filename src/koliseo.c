@@ -382,14 +382,40 @@ KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has
 
 /**
  * Used to prepare a KLS_Alloc_Strat from a buffer.
+ * Sets align to 0, meaning that kls__deduce_align() will be used.
+ * Should not be used on wonky platforms.
  * @see KLS_Alloc_Strat
+ * @see kls__deduce_align
  */
 KLS_Alloc_Strat kls_alloc_strat_buf(char* buf)
+{
+    return kls_alloc_strat_buf_ex(buf, 0);
+}
+
+/**
+ * Used to prepare a KLS_Alloc_Strat from a buffer.
+ * @see KLS_Alloc_Strat
+ */
+KLS_Alloc_Strat kls_alloc_strat_buf_ex(char* buf, ptrdiff_t align)
 {
     return (KLS_Alloc_Strat) {
         .mode = KLS_ALLOC_MODE_MEM,
         .mem = buf,
+        .align = align,
     };
+}
+
+/**
+ * Used to prepare a KLS_Alloc_Strat from a KLS_Alloc_Func_Meta.
+ * Sets align to 0, meaning that kls__deduce_align() will be used.
+ * Should not be used on wonky platforms.
+ * @see KLS_Alloc_Strat
+ * @see KLS_Alloc_Func_Meta
+ * @see kls__deduce_align
+ */
+KLS_Alloc_Strat kls_alloc_strat_func(KLS_Alloc_Func_Meta meta)
+{
+    return kls_alloc_strat_func_ex(meta, 0);
 }
 
 /**
@@ -397,11 +423,12 @@ KLS_Alloc_Strat kls_alloc_strat_buf(char* buf)
  * @see KLS_Alloc_Strat
  * @see KLS_Alloc_Func_Meta
  */
-KLS_Alloc_Strat kls_alloc_strat_func(KLS_Alloc_Func_Meta meta)
+KLS_Alloc_Strat kls_alloc_strat_func_ex(KLS_Alloc_Func_Meta meta, ptrdiff_t align)
 {
     return (KLS_Alloc_Strat) {
         .mode = KLS_ALLOC_MODE_FUNC,
         .func = meta,
+        .align = align,
     };
 }
 
@@ -607,7 +634,25 @@ void kls_log(Koliseo *kls, const char *tag, const char *format, ...)
     }
 }
 
-ptrdiff_t kls__get_base_alignment(const char* buf)
+/**
+ * Determines the largest power-of-two alignment satisfied by the
+ * given pointer address, using its integer representation.
+ *
+ * This relies on the platform representing pointers in a way that
+ * makes their least significant integer bits correspond to address
+ * alignment. This is common on conventional flat-address platforms,
+ * but is not guaranteed by the C standard.
+ *
+ * @param buf Pointer to the memory address to inspect. Must not be NULL.
+ * @return Largest power-of-two alignment satisfied by the address,
+ *         or 1 if UINTPTR_MAX is not defined.
+ * @note The result describes the actual address alignment, not
+ *       necessarily the alignment originally requested during allocation.
+ * @note The caller use the KLS_Alloc_Strat.align to provide an explicit
+ *       alignment on platforms where pointer-to-integer conversion does not
+ *       preserve address alignment information.
+ */
+ptrdiff_t kls__deduce_align(const char* buf)
 {
     assert(buf);
 #ifdef UINTPTR_MAX
@@ -661,6 +706,18 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
     void *p = NULL;
     switch (alloc_strat.mode) {
     case KLS_ALLOC_MODE_FUNC: {
+        if (alloc_strat.align < 0) {
+#ifndef KOLISEO_HAS_LOCATE
+            fprintf(stderr,
+                    "[ERROR]    at %s():  invalid buffer alignment (%td): < 0.\n",
+                    __func__, alloc_strat.align);
+#else
+            fprintf(stderr,
+                    "[ERROR] " KLS_Loc_Fmt "%s():  invalid buffer alignment (%td): < 0.\n",
+                    KLS_Loc_Arg(loc), __func__, alloc_strat.align);
+#endif // KOLISEO_HAS_LOCATE
+            return NULL;
+        }
         if (!alloc_strat.func.alloc_func) {
 #ifndef KOLISEO_HAS_LOCATE
             fprintf(stderr,
@@ -685,6 +742,18 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
     }
     break;
     case KLS_ALLOC_MODE_MEM: {
+        if (alloc_strat.align < 0) {
+#ifndef KOLISEO_HAS_LOCATE
+            fprintf(stderr,
+                    "[ERROR]    at %s():  invalid buffer alignment (%td): < 0.\n",
+                    __func__, alloc_strat.align);
+#else
+            fprintf(stderr,
+                    "[ERROR] " KLS_Loc_Fmt "%s():  invalid buffer alignment (%td): < 0.\n",
+                    KLS_Loc_Arg(loc), __func__, alloc_strat.align);
+#endif // KOLISEO_HAS_LOCATE
+            return NULL;
+        }
         if (!alloc_strat.mem) {
 #ifndef KOLISEO_HAS_LOCATE
             fprintf(stderr,
@@ -721,7 +790,28 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
         kls_formatSize(size, h_size, sizeof(h_size));
         Koliseo *kls = p;
         kls->data = p;
-        kls->base_align = kls__get_base_alignment(p);
+        if (alloc_strat.align == 0) {
+            kls->base_align = kls__deduce_align(p);
+        } else {
+            const ptrdiff_t align = alloc_strat.align;
+            if (! ((align & (align - 1)) == 0)) {
+#ifndef KOLISEO_HAS_LOCATE
+                fprintf(stderr,
+                        "[ERROR]    at %s():  invalid buffer alignment (%td): not power of 2.\n",
+                        __func__, align);
+#else
+                fprintf(stderr,
+                        "[ERROR] " KLS_Loc_Fmt "%s():  invalid buffer alignment (%td): not power of 2.\n",
+                        KLS_Loc_Arg(loc), __func__, align);
+#endif // KOLISEO_HAS_LOCATE
+                if (alloc_strat.mode == KLS_ALLOC_MODE_FUNC && alloc_strat.func.owning) {
+                    assert(alloc_strat.func.free_func);
+                    alloc_strat.func.free_func(p);
+                }
+                return NULL;
+            }
+            kls->base_align = align;
+        }
         kls->size = size;
         kls->offset = sizeof(*kls);
         kls->prev_offset = kls->offset;
@@ -1309,7 +1399,7 @@ KLS_Push_Result kls__advance_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t align, 
     assert(current->offset >= 0);
     assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
     uintptr_t addr = (uintptr_t)current->data
-                   + (uintptr_t)current->offset;
+                     + (uintptr_t)current->offset;
 
     const ptrdiff_t pad =
         (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
@@ -1377,6 +1467,8 @@ KLS_Push_Error kls__check_available_nogrow_dbg(Koliseo* kls, ptrdiff_t size, ptr
         current = current->next;
     }
 #if !defined(UINTPTR_MAX) || !defined(KLS_USE_ADDR_ALIGN)
+    assert(current->base_align >= 1);
+    assert((current->base_align & (current->base_align - 1)) == 0);
     if (!kls->conf.ignore_base_align && align > current->base_align) {
         return KLS_PUSH_OVERALIGNED;
     }
@@ -1386,7 +1478,7 @@ KLS_Push_Error kls__check_available_nogrow_dbg(Koliseo* kls, ptrdiff_t size, ptr
     assert(current->offset >= 0);
     assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
     uintptr_t addr = (uintptr_t)current->data
-                   + (uintptr_t)current->offset;
+                     + (uintptr_t)current->offset;
 
     const ptrdiff_t padding =
         (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
@@ -1445,7 +1537,7 @@ KLS_Push_Error kls__check_available_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t 
     assert(current->offset >= 0);
     assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
     uintptr_t addr = (uintptr_t)current->data
-                   + (uintptr_t)current->offset;
+                     + (uintptr_t)current->offset;
 
     const ptrdiff_t padding =
         (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
@@ -1533,7 +1625,7 @@ KLS_Push_Result kls__temp_advance_dbg(Koliseo_Temp* kls_t, ptrdiff_t size, ptrdi
     assert(current->offset >= 0);
     assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
     uintptr_t addr = (uintptr_t)current->data
-                   + (uintptr_t)current->offset;
+                     + (uintptr_t)current->offset;
 
     const ptrdiff_t pad =
         (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
@@ -2063,7 +2155,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
         assert(current->offset >= 0);
         assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
         uintptr_t addr = (uintptr_t)current->data
-                       + (uintptr_t)current->offset;
+                         + (uintptr_t)current->offset;
 
         const ptrdiff_t padding =
             (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
@@ -2250,7 +2342,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
         assert(current->offset >= 0);
         assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
         uintptr_t addr = (uintptr_t)current->data
-                       + (uintptr_t)current->offset;
+                         + (uintptr_t)current->offset;
 
         const ptrdiff_t padding =
             (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
@@ -2767,7 +2859,7 @@ void *kls_pop(Koliseo *kls, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count)
     assert(current->offset >= 0);
     assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
     uintptr_t addr = (uintptr_t)current->data
-                   + (uintptr_t)current->offset;
+                     + (uintptr_t)current->offset;
 
     const ptrdiff_t padding =
         (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
@@ -2824,7 +2916,7 @@ void *kls_temp_pop(Koliseo_Temp *t_kls, ptrdiff_t size, ptrdiff_t align,
     assert(current->offset >= 0);
     assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
     uintptr_t addr = (uintptr_t)current->data
-                   + (uintptr_t)current->offset;
+                     + (uintptr_t)current->offset;
 
     const ptrdiff_t padding =
         (ptrdiff_t)(-addr & (uintptr_t)(align - 1));

@@ -54,6 +54,10 @@ AM_LDFLAGS += -s
 demo_SOURCES += src/koliseo.c
 endif
 
+if ADDR_ALIGN_BUILD
+AM_CFLAGS += -DKLS_USE_ADDR_ALIGN
+endif
+
 if EXPER_BUILD
 AM_CFLAGS += -DKOLISEO_HAS_EXPER
 endif

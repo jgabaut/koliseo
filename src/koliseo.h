@@ -92,19 +92,20 @@ typedef void(kls_free_func)(void*); /**< Used to select a free function for the 
 typedef enum KLS_Alloc_Strat_Mode {
     KLS_ALLOC_MODE_FUNC,
     KLS_ALLOC_MODE_MEM,
-} KLS_Alloc_Strat_Mode;
+} KLS_Alloc_Strat_Mode; /**< Used to define allocation mode for KLS_Alloc_Strat.*/
 
 typedef struct KLS_Alloc_Func_Meta {
     kls_alloc_func* alloc_func;
     kls_free_func* free_func;
     bool owning;
-} KLS_Alloc_Func_Meta;
+} KLS_Alloc_Func_Meta; /**< Used to define a KLS_Alloc_Strat with mode KLS_ALLOC_MODE_FUNC.*/
 
 typedef struct KLS_Alloc_Strat {
     KLS_Alloc_Strat_Mode mode;
     KLS_Alloc_Func_Meta func;
     void* mem;
-} KLS_Alloc_Strat;
+    ptrdiff_t align;
+} KLS_Alloc_Strat; /**< Used to define an allocation strategy.*/
 
 #define STRINGIFY_2(x) #x
 
@@ -225,6 +226,9 @@ typedef bool(KLS_hook_on_temp_push)(struct Koliseo_Temp* t_kls, ptrdiff_t paddin
 typedef bool(KLS_hook_on_temp_repush_last)(struct Koliseo_Temp* t_kls, ptrdiff_t padding, const char* caller, void* user, Koliseo_Loc loc); /**< Used to pass an extension handler for kls_temp_repush() when extending the last allocation (otherwise, the on_temp_push handler fires).*/
 #endif // KOLISEO_HAS_LOCATE
 
+/**
+ * Defines custom hooks for a Koliseo.
+ */
 typedef struct KLS_Hooks {
     KLS_hook_on_new* on_new_handler; /**< Used to pass custom new handler for kls_new_alloc calls.*/
     KLS_hook_on_free* on_free_handler; /**< Used to pass custom free handler for kls_free calls.*/
@@ -277,7 +281,9 @@ KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_w
 KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, bool ignore_base_align, FILE* log_fp, const char* log_filepath);
 
 KLS_Alloc_Strat kls_alloc_strat_buf(char* buf);
+KLS_Alloc_Strat kls_alloc_strat_buf_ex(char* buf, ptrdiff_t align);
 KLS_Alloc_Strat kls_alloc_strat_func(KLS_Alloc_Func_Meta meta);
+KLS_Alloc_Strat kls_alloc_strat_func_ex(KLS_Alloc_Func_Meta meta, ptrdiff_t align);
 
 void kls_dbg_features(void);
 
@@ -437,6 +443,7 @@ ptrdiff_t kls_get_pos(const Koliseo * kls);
 ptrdiff_t kls_get_size(const Koliseo * kls);
 ptrdiff_t kls_get_available(const Koliseo * kls);
 bool kls_has_temp(const Koliseo * kls);
+ptrdiff_t kls__deduce_align(const char* buf);
 
 #ifndef KOLISEO_HAS_LOCATE
 Koliseo *kls_new_alloc_ext(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Hooks ext_handlers, void* user);
@@ -464,14 +471,41 @@ Koliseo *kls_new_alloc_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, Koliseo_
 #define KLS_DEFAULT_FREEF free /**< Defines the default free function.*/
 #endif
 
+#ifndef KLS_DEFAULT_ALLOC_OWNING
+#define KLS_DEFAULT_ALLOC_OWNING true /**< Defines the owning flag for KLS_DEFAULT_ALLOCF.*/
+#endif
+
+#ifndef KLS_DEFAULT_ALLOC_ALIGNMENT
+#if defined(__cplusplus)
+#define KLS_DEFAULT_ALLOC_ALIGNMENT KLS_ALIGNOF(max_align_t)
+#elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L) //We need C11
+#define KLS_DEFAULT_ALLOC_ALIGNMENT KLS_ALIGNOF(max_align_t)
+#else
+typedef union {
+    char c;
+    short s;
+    int i;
+    long l;
+    long long ll;
+    float f;
+    double d;
+    long double ld;
+    void *p;
+    void (*fp)(void);
+} KLS__max_fund_alignment;
+#define KLS_DEFAULT_ALLOC_ALIGNMENT KLS_ALIGNOF(KLS__max_fund_alignment)
+#endif // __STDC_VERSION__ && __STDC_VERSION__ >= 201112L //We need C11
+#endif
+
 #ifndef KLS_DEFAULT_ALLOC_STRAT
 #define KLS_DEFAULT_ALLOC_STRAT (KLS_Alloc_Strat) { \
         .mode = KLS_ALLOC_MODE_FUNC, \
         .func = (KLS_Alloc_Func_Meta) { \
             .alloc_func = KLS_DEFAULT_ALLOCF, \
             .free_func = KLS_DEFAULT_FREEF, \
-            .owning = true, \
-        } \
+            .owning = KLS_DEFAULT_ALLOC_OWNING, \
+        }, \
+        .align = KLS_DEFAULT_ALLOC_ALIGNMENT, \
     }
 #endif // KLS_DEFAULT_ALLOC_STRAT
 

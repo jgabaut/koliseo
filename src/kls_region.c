@@ -1299,7 +1299,7 @@ void KLS_autoregion_on_free(struct Koliseo* kls)
         kls_rl_freeList(data_pt->regs);
     }
 
-    KLS_DEFAULT_FREEF(data_pt);
+    if (KLS_DEFAULT_ALLOC_OWNING) KLS_DEFAULT_FREEF(data_pt);
 }
 
 #ifndef KOLISEO_HAS_LOCATE

@@ -31,6 +31,10 @@ AC_ARG_ENABLE([paranoid],
   [AS_HELP_STRING([--enable-paranoid], [Enable termination on push error])],
   [enable_paranoid=$enableval],
   [enable_paranoid=no])
+AC_ARG_ENABLE([addr_align],
+  [AS_HELP_STRING([--enable-addr_align], [Enable address alignment using uintptr_t conversion])],
+  [enable_addr_align=$enableval],
+  [enable_addr_align=no])
 AC_ARG_ENABLE([exper],
   [AS_HELP_STRING([--enable-exper], [Enable experimental features])],
   [enable_exper=$enableval],
@@ -39,6 +43,7 @@ AM_CONDITIONAL([DEBUG_BUILD], [test "$enable_debug" = "yes"])
 AM_CONDITIONAL([LOCATE_BUILD], [(test "$enable_locate" = "yes") || (test "$enable_all" = "yes")])
 AM_CONDITIONAL([PUSH_ERRBUF_BUILD], [(test "$enable_push_errbuf" = "yes") || (test "$enable_all" = "yes")])
 AM_CONDITIONAL([PARANOID_BUILD], [(test "$enable_paranoid" = "yes") || (test "$enable_all" = "yes")])
+AM_CONDITIONAL([ADDR_ALIGN_BUILD], [test "$enable_addr_align" = "yes"])
 AM_CONDITIONAL([EXPER_BUILD], [test "$enable_exper" = "yes"])
 
 # Define the include and library paths based on the host system

@@ -6,7 +6,9 @@
 
 - Add handling of overaligned pushes
   - The offset-based alignment used depends on the backing buffer alignment
-  - Builds with no support for `UINTPTR_MAX` get a default `1`
+  - When `KLS_Alloc_Strat.align` is `0`, `kls__deduce_align()` is used
+    - Builds with no support for `UINTPTR_MAX` get a default `1`
+    - Users can always specify the base alignment themselves if needed
   - `KLS_Conf.ignore_base_align` can skip the overalign check if needed
   - Builds with `-DKLS_USE_ADDR_ALIGN` can leverage `uintptr_t` to use address alignment
 
