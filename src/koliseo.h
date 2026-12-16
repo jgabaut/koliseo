@@ -449,6 +449,7 @@ void kls_log(Koliseo * kls, const char *tag, const char *format, ...);
 ptrdiff_t kls_get_pos(const Koliseo * kls);
 ptrdiff_t kls_get_size(const Koliseo * kls);
 ptrdiff_t kls_get_available(const Koliseo * kls);
+ptrdiff_t kls_get_base_align(const Koliseo * kls);
 bool kls_has_temp(const Koliseo * kls);
 ptrdiff_t kls__deduce_align(const char* buf);
 

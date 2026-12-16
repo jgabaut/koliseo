@@ -572,6 +572,17 @@ ptrdiff_t kls_get_available(const Koliseo * kls)
 }
 
 /**
+ * Returns the alignment of the backing buffer.
+ * @param kls The Koliseo at hand.
+ * @return A ptrdiff_t value for alignment of backing buffer.
+ */
+ptrdiff_t kls_get_base_align(const Koliseo * kls)
+{
+    assert(kls);
+    return kls->base_align;
+}
+
+/**
  * Returns wether the passed Koliseo has an active Koliseo_Temp session.
  * @param kls The Koliseo at hand.
  * @return A bool value for Koliseo_Temp session open status
