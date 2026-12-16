@@ -8,8 +8,8 @@ int main(void) {
 
     Koliseo* kls = kls_new(KLS_DEFAULT_SIZE);
 
-    printf("kls->extension_handlers.on_push_handler == {%p}\n", kls->hooks.on_push_handler);
-    printf("KLS_DEFAULT_EXTENSION_HANDLERS.on_push_handler == {%p}\n", KLS_DEFAULT_HOOKS.on_push_handler);
+    printf("kls->extension_handlers.on_push == {%p}\n", kls->hooks.on_push);
+    printf("KLS_DEFAULT_EXTENSION_HANDLERS.on_push == {%p}\n", KLS_DEFAULT_HOOKS.on_push);
     int* foo = KLS_PUSH(kls, int);
 
     *foo = 42;

@@ -125,14 +125,14 @@ bool KLS_autoregion_on_temp_repush_last(struct Koliseo_Temp* t_kls, ptrdiff_t pa
 
 #ifndef KLS_DEFAULT_HOOKS
 #define KLS_DEFAULT_HOOKS KLS_CLIT(KLS_Hooks) { \
-        .on_new_handler = &KLS_autoregion_on_new, \
-        .on_free_handler = &KLS_autoregion_on_free, \
-        .on_push_handler =  &KLS_autoregion_on_push, \
-        .on_repush_last_handler =  &KLS_autoregion_on_repush_last, \
-        .on_temp_start_handler = &KLS_autoregion_on_temp_start, \
-        .on_temp_free_handler = &KLS_autoregion_on_temp_free, \
-        .on_temp_push_handler = &KLS_autoregion_on_temp_push, \
-        .on_temp_repush_last_handler = &KLS_autoregion_on_temp_repush_last, \
+        .on_new = &KLS_autoregion_on_new, \
+        .on_free = &KLS_autoregion_on_free, \
+        .on_push =  &KLS_autoregion_on_push, \
+        .on_repush_last =  &KLS_autoregion_on_repush_last, \
+        .on_temp_start = &KLS_autoregion_on_temp_start, \
+        .on_temp_free = &KLS_autoregion_on_temp_free, \
+        .on_temp_push = &KLS_autoregion_on_temp_push, \
+        .on_temp_repush_last = &KLS_autoregion_on_temp_repush_last, \
     }
 #endif // KLS_DEFAULT_HOOKS
 

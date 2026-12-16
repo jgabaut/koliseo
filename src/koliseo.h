@@ -233,14 +233,14 @@ typedef bool(KLS_hook_on_temp_repush_last)(struct Koliseo_Temp* t_kls, ptrdiff_t
  * Defines custom hooks for a Koliseo.
  */
 typedef struct KLS_Hooks {
-    KLS_hook_on_new* on_new_handler; /**< Used to pass custom new handler for kls_new_alloc calls.*/
-    KLS_hook_on_free* on_free_handler; /**< Used to pass custom free handler for kls_free calls.*/
-    KLS_hook_on_push* on_push_handler; /**< Used to pass custom push handler for kls_push calls.*/
-    KLS_hook_on_repush_last* on_repush_last_handler; /**< Used to pass custom push handler for kls_repush calls that extend the last allocation (otherwise, the on_push handler fires).*/
-    KLS_hook_on_temp_start* on_temp_start_handler; /**< Used to pass custom start handler for kls_temp_start calls.*/
-    KLS_hook_on_temp_free* on_temp_free_handler; /**< Used to pass custom free handler for kls_temp_end calls.*/
-    KLS_hook_on_temp_push* on_temp_push_handler; /**< Used to pass custom push handler for kls_temp_push calls.*/
-    KLS_hook_on_temp_repush_last* on_temp_repush_last_handler; /**< Used to pass custom push handler for kls_temp_repush calls that extend the last allocation (otherwise, the on_temp_push handler fires).*/
+    KLS_hook_on_new* on_new; /**< Used to pass custom new handler for kls_new_alloc calls.*/
+    KLS_hook_on_free* on_free; /**< Used to pass custom free handler for kls_free calls.*/
+    KLS_hook_on_push* on_push; /**< Used to pass custom push handler for kls_push calls.*/
+    KLS_hook_on_repush_last* on_repush_last; /**< Used to pass custom push handler for kls_repush calls that extend the last allocation (otherwise, the on_push handler fires).*/
+    KLS_hook_on_temp_start* on_temp_start; /**< Used to pass custom start handler for kls_temp_start calls.*/
+    KLS_hook_on_temp_free* on_temp_free; /**< Used to pass custom free handler for kls_temp_end calls.*/
+    KLS_hook_on_temp_push* on_temp_push; /**< Used to pass custom push handler for kls_temp_push calls.*/
+    KLS_hook_on_temp_repush_last* on_temp_repush_last; /**< Used to pass custom push handler for kls_temp_repush calls that extend the last allocation (otherwise, the on_temp_push handler fires).*/
 } KLS_Hooks;
 
 /**
@@ -251,14 +251,14 @@ typedef struct KLS_Hooks {
  */
 #ifndef KLS_DEFAULT_HOOKS
 #define KLS_DEFAULT_HOOKS KLS_CLIT(KLS_Hooks) { \
-    .on_new_handler = NULL, \
-    .on_free_handler = NULL, \
-    .on_push_handler = NULL, \
-    .on_repush_last_handler = NULL, \
-    .on_temp_start_handler = NULL, \
-    .on_temp_free_handler = NULL, \
-    .on_temp_push_handler = NULL, \
-    .on_temp_repush_last_handler = NULL, \
+    .on_new = NULL, \
+    .on_free = NULL, \
+    .on_push = NULL, \
+    .on_repush_last = NULL, \
+    .on_temp_start = NULL, \
+    .on_temp_free = NULL, \
+    .on_temp_push = NULL, \
+    .on_temp_repush_last = NULL, \
 }
 #endif // KLS_DEFAULT_HOOKS
 

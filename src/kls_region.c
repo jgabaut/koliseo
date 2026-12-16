@@ -1206,14 +1206,14 @@ bool KLS_autoregion_on_new(struct Koliseo* kls)
 
     KLS_Autoregion_Extension_Data *data_pt = (KLS_Autoregion_Extension_Data*) kls->extension_data;
     KLS_Hooks empty_hooks = KLS_CLIT(KLS_Hooks) {
-        .on_new_handler = NULL,
-        .on_free_handler = NULL,
-        .on_push_handler = NULL,
-        .on_repush_last_handler = NULL,
-        .on_temp_start_handler = NULL,
-        .on_temp_free_handler = NULL,
-        .on_temp_push_handler = NULL,
-        .on_temp_repush_last_handler = NULL,
+        .on_new = NULL,
+        .on_free = NULL,
+        .on_push = NULL,
+        .on_repush_last = NULL,
+        .on_temp_start = NULL,
+        .on_temp_free = NULL,
+        .on_temp_push = NULL,
+        .on_temp_repush_last = NULL,
     };
     if (data_pt->conf.kls_autoset_regions == 1) {
 #ifdef KLS_DEBUG_CORE
@@ -1390,14 +1390,14 @@ bool KLS_autoregion_on_temp_start(struct Koliseo_Temp* t_kls)
     assert(kls != NULL);
     KLS_Autoregion_Extension_Data *data_pt = (KLS_Autoregion_Extension_Data*) kls->extension_data;
     KLS_Hooks empty_hooks = KLS_CLIT(KLS_Hooks) {
-        .on_new_handler = NULL,
-        .on_free_handler = NULL,
-        .on_push_handler = NULL,
-        .on_repush_last_handler = NULL,
-        .on_temp_start_handler = NULL,
-        .on_temp_free_handler = NULL,
-        .on_temp_push_handler = NULL,
-        .on_temp_repush_last_handler = NULL,
+        .on_new = NULL,
+        .on_free = NULL,
+        .on_push = NULL,
+        .on_repush_last = NULL,
+        .on_temp_start = NULL,
+        .on_temp_free = NULL,
+        .on_temp_push = NULL,
+        .on_temp_repush_last = NULL,
     };
     if (data_pt->conf.kls_autoset_temp_regions == 1) {
 #ifdef KLS_DEBUG_CORE

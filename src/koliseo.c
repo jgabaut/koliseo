@@ -893,9 +893,9 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
                 kls + kls->offset);
 #endif
 
-        if (kls->hooks.on_new_handler != NULL) {
+        if (kls->hooks.on_new != NULL) {
             // Call on_new extension
-            if (!kls->hooks.on_new_handler(kls)) {
+            if (!kls->hooks.on_new(kls)) {
                 fprintf(stderr, "[ERROR]    [%s()]:  on_new handler failed.\n", __func__);
                 if (!kls->conf.ignore_hook_failures) return NULL;
             }
@@ -1713,7 +1713,7 @@ bool kls__try_grow(Koliseo* kls, ptrdiff_t needed)
     assert(kls->next == NULL);
     ptrdiff_t new_size = KLS_MAX(kls->size * 2, needed);
     KLS_Hooks hooks = kls->hooks;
-    hooks.on_new_handler = NULL; // We don't want the extension handler to run again on the tail
+    hooks.on_new = NULL; // We don't want the extension handler to run again on the tail
     // since the extension_data is shared
     Koliseo* new_kls = kls_new_conf_alloc_ext(new_size, kls->conf, KLS_DEFAULT_ALLOC_STRAT, hooks, kls->extension_data);
     kls_log(kls, "DEBUG", "%s(): growing Koliseo, new size: {%td}", __func__, new_size);
@@ -1825,7 +1825,7 @@ void *kls_push_zero_ext_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
         current = current->next;
     }
 
-    if (current->hooks.on_push_handler != NULL) {
+    if (current->hooks.on_push != NULL) {
         /*
         struct KLS_EXTENSION_AR_DEFAULT_ARGS {
             const char* region_name;
@@ -1841,12 +1841,12 @@ void *kls_push_zero_ext_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
             .region_desc_len = strlen(KOLISEO_DEFAULT_REGION_DESC),
             .region_type = KLS_None
         };
-        kls->hooks.on_push_handler(kls, padding, (void*)&ar_args);
+        kls->hooks.on_push(kls, padding, (void*)&ar_args);
         */
 #ifndef KOLISEO_HAS_LOCATE
-        if (!current->hooks.on_push_handler(current, padding, __func__, NULL)) {
+        if (!current->hooks.on_push(current, padding, __func__, NULL)) {
 #else
-        if (!current->hooks.on_push_handler(current, padding, __func__, NULL, loc)) {
+        if (!current->hooks.on_push(current, padding, __func__, NULL, loc)) {
 #endif // KOLISEO_HAS_LOCATE
             fprintf(stderr, "[ERROR]    [%s()]:  on_push handler failed.\n", __func__);
             if (!current->conf.ignore_hook_failures) {
@@ -1950,12 +1950,12 @@ void *kls_temp_push_zero_ext_dbg(Koliseo_Temp *t_kls, ptrdiff_t size,
     //Zero new area
     memset(p, 0, size * count);
 
-    if (current->hooks.on_temp_push_handler != NULL) {
+    if (current->hooks.on_temp_push != NULL) {
         // Call on_temp_push extension with empty user arg
 #ifndef KOLISEO_HAS_LOCATE
-        if (!current->hooks.on_temp_push_handler(t_kls, padding, __func__, NULL)) {
+        if (!current->hooks.on_temp_push(t_kls, padding, __func__, NULL)) {
 #else
-        if (!current->hooks.on_temp_push_handler(t_kls, padding, __func__, NULL, loc)) {
+        if (!current->hooks.on_temp_push(t_kls, padding, __func__, NULL, loc)) {
 #endif
             fprintf(stderr, "[ERROR]     [%s()]:  on_temp_push handler failed.\n", __func__);
             if (!current->conf.ignore_hook_failures) {
@@ -2295,11 +2295,11 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
 
             // Restore saved prev_offset
             current->prev_offset = saved_prev_offset;
-            if (current->hooks.on_repush_last_handler != NULL) {
+            if (current->hooks.on_repush_last != NULL) {
 #ifndef KOLISEO_HAS_LOCATE
-                if (!current->hooks.on_repush_last_handler(current, padding, __func__, NULL)) {
+                if (!current->hooks.on_repush_last(current, padding, __func__, NULL)) {
 #else
-                if (!current->hooks.on_repush_last_handler(current, padding, __func__, NULL, loc)) {
+                if (!current->hooks.on_repush_last(current, padding, __func__, NULL, loc)) {
 #endif
                     if (!current->conf.ignore_hook_failures) {
                         KLS_PANIC();
@@ -2479,11 +2479,11 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
 
             // Restore saved prev_offset
             current->prev_offset = saved_prev_offset;
-            if (current->hooks.on_temp_repush_last_handler != NULL) {
+            if (current->hooks.on_temp_repush_last != NULL) {
 #ifndef KOLISEO_HAS_LOCATE
-                if (!current->hooks.on_temp_repush_last_handler(t_kls, padding, __func__, NULL)) {
+                if (!current->hooks.on_temp_repush_last(t_kls, padding, __func__, NULL)) {
 #else
-                if (!current->hooks.on_temp_repush_last_handler(t_kls, padding, __func__, NULL, loc)) {
+                if (!current->hooks.on_temp_repush_last(t_kls, padding, __func__, NULL, loc)) {
 #endif // KOLISEO_HAS_LOCATE
                     if (!current->conf.ignore_hook_failures) {
                         KLS_PANIC();
@@ -2676,8 +2676,8 @@ bool kls_clear(Koliseo *kls)
                 fprintf(stderr, "[ERROR] [%s()]: Failed free of chain link.\n", __func__);
             }
             kls->extension_data = NULL; // The chain shares this pointer and we need to restore the extension data
-            if (kls->hooks.on_new_handler) {
-                if (!kls->hooks.on_new_handler(kls)) {
+            if (kls->hooks.on_new) {
+                if (!kls->hooks.on_new(kls)) {
                     fprintf(stderr, "[ERROR]    [%s()]:  on_new handler failed.\n", __func__);
                     if (!kls->conf.ignore_hook_failures) return false;
                 }
@@ -2715,9 +2715,9 @@ bool kls_free(Koliseo *kls)
                 fprintf(stderr, "[ERROR] [%s()]: Failed kls_temp_end().\n", __func__);
             }
         }
-        if (current->hooks.on_free_handler != NULL) {
+        if (current->hooks.on_free != NULL) {
             // Call on_free() extension
-            current->hooks.on_free_handler(current);
+            current->hooks.on_free(current);
             for (Koliseo *k = current; k; k = k->next) {
                 // We NULL all subsequent extension_data pointers, since the chain shares it
                 // and it's freed in the first hook call
@@ -2824,9 +2824,9 @@ Koliseo_Temp *kls_temp_start_dbg(Koliseo *kls, Koliseo_Loc loc)
 
     current->has_temp = true;
     current->t_kls = tmp;
-    if (current->hooks.on_temp_start_handler != NULL) {
+    if (current->hooks.on_temp_start != NULL) {
         // Call on_temp_start extension
-        if (!current->hooks.on_temp_start_handler(tmp)) {
+        if (!current->hooks.on_temp_start(tmp)) {
             fprintf(stderr, "[ERROR]    [%s()]:  on_temp_start handler failed.\n", __func__);
             if (!current->conf.ignore_hook_failures) return NULL;
         }
@@ -2856,9 +2856,9 @@ bool kls_temp_end(Koliseo_Temp *tmp_kls)
         return false;
     }
 
-    if (kls_ref->hooks.on_temp_free_handler != NULL) {
+    if (kls_ref->hooks.on_temp_free != NULL) {
         // Call on_temp_free() extension
-        kls_ref->hooks.on_temp_free_handler(tmp_kls);
+        kls_ref->hooks.on_temp_free(tmp_kls);
     }
 
 #ifdef KLS_DEBUG_CORE
