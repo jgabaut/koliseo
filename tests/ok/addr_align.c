@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 typedef struct Example {
-    alignas(32) int val;
+    _Alignas(32) int val;
 } Example;
 
 #include "../../src/koliseo.h"
 
-static alignas(16) char my_buf[1024];
+static _Alignas(16) char my_buf[1024];
 
 int main(void)
 {

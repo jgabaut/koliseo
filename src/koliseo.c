@@ -17,6 +17,7 @@
 */
 #include "koliseo.h"
 
+#ifndef __cplusplus
 KLS_Conf KLS_DEFAULT_CONF = {
     .collect_stats = false,
     .verbose_lvl = 0,
@@ -34,7 +35,26 @@ KLS_Conf KLS_DEFAULT_CONF = {
         &KLS_Push_Err_default_handler_dbg__,
 #endif // KOLISEO_HAS_LOCATE
 }; /**< Config used by any new Koliseo by default.*/
+#else
+KLS_Conf KLS_DEFAULT_CONF = {
+    false,
+    0,
+    NULL,
+    "",
+    true,
+    false,
+    false,
+    false,
+    false,
+#ifndef KOLISEO_HAS_LOCATE
+    &KLS_Push_Err_default_handler__,
+#else
+    &KLS_Push_Err_default_handler_dbg__,
+#endif // KOLISEO_HAS_LOCATE
+}; /**< Config used by any new Koliseo by default.*/
+#endif
 
+#ifndef __cplusplus
 KLS_Stats KLS_STATS_DEFAULT = {
     .tot_pushes = 0,
     .tot_temp_pushes = 0,
@@ -42,6 +62,9 @@ KLS_Stats KLS_STATS_DEFAULT = {
     .tot_temp_pops = 0,
     .tot_logcalls = 0,
 };
+#else
+KLS_Stats KLS_STATS_DEFAULT = { 0, 0, 0, 0, 0, };
+#endif
 
 #if KLS_USE_DEFAULT_PUSH_ERRBUF
 KLS_THREAD_LOCAL KLS_Push_Error kls__default_errbuf;
@@ -426,6 +449,7 @@ KLS_Alloc_Strat kls_alloc_strat_buf(char* buf)
  */
 KLS_Alloc_Strat kls_alloc_strat_buf_ex(char* buf, ptrdiff_t align)
 {
+#ifndef __cplusplus
     return KLS_CLIT(KLS_Alloc_Strat) {
         .mode = KLS_ALLOC_MODE_MEM,
         .func = KLS_CLIT(KLS_Alloc_Func_Meta) {
@@ -436,6 +460,18 @@ KLS_Alloc_Strat kls_alloc_strat_buf_ex(char* buf, ptrdiff_t align)
         .mem = buf,
         .align = align,
     };
+#else
+    return KLS_CLIT(KLS_Alloc_Strat) {
+        KLS_ALLOC_MODE_MEM,
+        KLS_CLIT(KLS_Alloc_Func_Meta) {
+            NULL,
+            NULL,
+            false,
+        },
+        buf,
+        align,
+    };
+#endif
 }
 
 /**
@@ -458,12 +494,21 @@ KLS_Alloc_Strat kls_alloc_strat_func(KLS_Alloc_Func_Meta meta)
  */
 KLS_Alloc_Strat kls_alloc_strat_func_ex(KLS_Alloc_Func_Meta meta, ptrdiff_t align)
 {
+#ifndef __cplusplus
     return KLS_CLIT(KLS_Alloc_Strat) {
         .mode = KLS_ALLOC_MODE_FUNC,
         .func = meta,
         .mem = NULL,
         .align = align,
     };
+#else
+    return KLS_CLIT(KLS_Alloc_Strat) {
+        KLS_ALLOC_MODE_FUNC,
+        meta,
+        NULL,
+        align,
+    };
+#endif
 }
 
 /**
@@ -1414,8 +1459,13 @@ KLS_Push_Result kls__advance_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t align, 
 #endif // KOLISEO_HAS_LOCATE
 {
     KLS_Push_Result res = {
+#ifndef __cplusplus
         .p = NULL,
         .error = KLS_PUSH_NULL,
+#else
+        NULL,
+        KLS_PUSH_NULL,
+#endif
     };
     if (kls == NULL) {
         fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo was NULL.\n", caller_name);
@@ -1638,9 +1688,15 @@ KLS_Push_Result kls__temp_advance_dbg(Koliseo_Temp* kls_t, ptrdiff_t size, ptrdi
 #endif // KOLISEO_HAS_LOCATE
 {
     KLS_Push_Result res = {
+#ifndef __cplusplus
         .p = NULL,
         .error = KLS_PUSH_NULL,
+#else
+        NULL,
+        KLS_PUSH_NULL,
+#endif
     };
+
     if (kls_t == NULL) {
         fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo_Temp was NULL.\n", caller_name);
         res.p = NULL;

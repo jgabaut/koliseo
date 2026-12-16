@@ -183,7 +183,7 @@ bad_size.k:
 
 cxx.k:
 	@echo -en "Building cxx.k test"
-	$(CXXCOMP) tests/ok/cxx.cpp src/koliseo.c -o tests/ok/cxx.k -DKLS_DEBUG_CORE -Wall -Wextra -Wpedantic
+	$(CXXCOMP) tests/ok/cxx.cpp src/koliseo.c -o tests/ok/cxx.k -DKLS_DEBUG_CORE -Wall -Wextra -Wpedantic -std=c++11
 	@echo -e "\n\033[1;32mDone.\e[0m"
 
 many_regions.k:

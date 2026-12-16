@@ -124,6 +124,7 @@ bool KLS_autoregion_on_temp_repush_last(struct Koliseo_Temp* t_kls, ptrdiff_t pa
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KLS_DEFAULT_HOOKS
+#ifndef __cplusplus
 #define KLS_DEFAULT_HOOKS KLS_CLIT(KLS_Hooks) { \
         .on_new = &KLS_autoregion_on_new, \
         .on_free = &KLS_autoregion_on_free, \
@@ -134,6 +135,18 @@ bool KLS_autoregion_on_temp_repush_last(struct Koliseo_Temp* t_kls, ptrdiff_t pa
         .on_temp_push = &KLS_autoregion_on_temp_push, \
         .on_temp_repush_last = &KLS_autoregion_on_temp_repush_last, \
     }
+#else
+#define KLS_DEFAULT_HOOKS KLS_CLIT(KLS_Hooks) { \
+        &KLS_autoregion_on_new, \
+        &KLS_autoregion_on_free, \
+        &KLS_autoregion_on_push, \
+        &KLS_autoregion_on_repush_last, \
+        &KLS_autoregion_on_temp_start, \
+        &KLS_autoregion_on_temp_free, \
+        &KLS_autoregion_on_temp_push, \
+        &KLS_autoregion_on_temp_repush_last, \
+    }
+#endif
 #endif // KLS_DEFAULT_HOOKS
 
 #include "koliseo.h"

@@ -18,7 +18,7 @@
 
 #ifndef KOLISEO_H_
 
-#if defined(__cplusplus)
+#if defined(__cplusplus) && (__cplusplus >= 201103) // We need C++11
 #define KLS_ALIGNOF alignof
 #elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L) //We need C11
 #define KLS_ALIGNOF _Alignof
@@ -250,6 +250,7 @@ typedef struct KLS_Hooks {
  * @see KLS_Hooks
  */
 #ifndef KLS_DEFAULT_HOOKS
+#ifndef __cplusplus
 #define KLS_DEFAULT_HOOKS KLS_CLIT(KLS_Hooks) { \
     .on_new = NULL, \
     .on_free = NULL, \
@@ -260,6 +261,9 @@ typedef struct KLS_Hooks {
     .on_temp_push = NULL, \
     .on_temp_repush_last = NULL, \
 }
+#else
+#define KLS_DEFAULT_HOOKS KLS_CLIT(KLS_Hooks) { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }
+#endif
 #endif // KLS_DEFAULT_HOOKS
 
 /**
@@ -484,7 +488,7 @@ Koliseo *kls_new_alloc_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, Koliseo_
 #endif
 
 #ifndef KLS_DEFAULT_ALLOC_ALIGNMENT
-#if defined(__cplusplus)
+#if defined(__cplusplus) && (__cplusplus >= 201103) // We need C++11
 #define KLS_DEFAULT_ALLOC_ALIGNMENT KLS_ALIGNOF(max_align_t)
 #elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L) //We need C11
 #define KLS_DEFAULT_ALLOC_ALIGNMENT KLS_ALIGNOF(max_align_t)
@@ -506,6 +510,7 @@ typedef union {
 #endif
 
 #ifndef KLS_DEFAULT_ALLOC_STRAT
+#ifndef __cplusplus
 #define KLS_DEFAULT_ALLOC_STRAT KLS_CLIT(KLS_Alloc_Strat) { \
         .mode = KLS_ALLOC_MODE_FUNC, \
         .func = KLS_CLIT(KLS_Alloc_Func_Meta) { \
@@ -516,6 +521,18 @@ typedef union {
         .mem = NULL, \
         .align = KLS_DEFAULT_ALLOC_ALIGNMENT, \
     }
+#else
+#define KLS_DEFAULT_ALLOC_STRAT KLS_CLIT(KLS_Alloc_Strat) { \
+        KLS_ALLOC_MODE_FUNC, \
+        KLS_CLIT(KLS_Alloc_Func_Meta) { \
+            KLS_DEFAULT_ALLOCF, \
+            KLS_DEFAULT_FREEF, \
+            KLS_DEFAULT_ALLOC_OWNING, \
+        }, \
+        NULL, \
+        KLS_DEFAULT_ALLOC_ALIGNMENT, \
+    }
+#endif
 #endif // KLS_DEFAULT_ALLOC_STRAT
 
 Koliseo* kls_new(ptrdiff_t size);

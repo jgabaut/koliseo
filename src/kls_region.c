@@ -20,6 +20,7 @@
 // use our redefined KLS_DEFAULT_HOOKS
 #include "koliseo.c"
 
+#ifndef __cplusplus
 static const KLS_Conf KLS_DEFAULT_CONF__ = {
     .collect_stats = 0,
     .verbose_lvl = 0,
@@ -37,6 +38,24 @@ static const KLS_Conf KLS_DEFAULT_CONF__ = {
         &KLS_Push_Err_default_handler_dbg__,
 #endif // KOLISEO_HAS_LOCATE
 }; /**< Inner config used for any Koliseo used to host the regions for another Koliseo in the KLS_BASIC config.*/
+#else
+static const KLS_Conf KLS_DEFAULT_CONF__ = {
+    0,
+    0,
+    NULL,
+    "",
+    1,
+    0,
+    0,
+    false,
+    false,
+#ifndef KOLISEO_HAS_LOCATE
+    &KLS_Push_Err_default_handler__,
+#else
+    &KLS_Push_Err_default_handler_dbg__,
+#endif // KOLISEO_HAS_LOCATE
+}; /**< Inner config used for any Koliseo used to host the regions for another Koliseo in the KLS_BASIC config.*/
+#endif
 
 const char* kls_reglist_backend_string(KLS_RegList_Alloc_Backend kls_be)
 {
@@ -1188,6 +1207,7 @@ bool KLS_autoregion_on_new(struct Koliseo* kls)
         kls->extension_data = KLS_DEFAULT_ALLOCF(sizeof(KLS_Autoregion_Extension_Data));
         KLS_Autoregion_Extension_Data* data_pt = (KLS_Autoregion_Extension_Data*) kls->extension_data;
         (*data_pt) = KLS_CLIT(KLS_Autoregion_Extension_Data) {
+#ifndef __cplusplus
             .regs = NULL,
             .reglist_kls = NULL,
             .max_regions_kls_alloc_basic = 0,
@@ -1201,11 +1221,27 @@ bool KLS_autoregion_on_new(struct Koliseo* kls)
                 .tkls_reglist_alloc_backend = KLS_AUTOREGION_ALLOC_TEMP_DEFAULT,
                 .tkls_reglist_kls_size = KLS_AUTOREGION_REGLIST_TEMP_SIZE_DEFAULT
             },
+#else
+            NULL,
+            NULL,
+            0,
+            NULL,
+            NULL,
+            KLS_CLIT(KLS_Autoregion_Extension_Conf) {
+                KLS_AUTOREGION_AUTOSET_DEFAULT,
+                KLS_AUTOREGION_ALLOC_DEFAULT,
+                KLS_AUTOREGION_REGLIST_SIZE_DEFAULT,
+                KLS_AUTOREGION_AUTOSET_TEMP_DEFAULT,
+                KLS_AUTOREGION_ALLOC_TEMP_DEFAULT,
+                KLS_AUTOREGION_REGLIST_TEMP_SIZE_DEFAULT
+            },
+#endif
         };
     }
 
     KLS_Autoregion_Extension_Data *data_pt = (KLS_Autoregion_Extension_Data*) kls->extension_data;
     KLS_Hooks empty_hooks = KLS_CLIT(KLS_Hooks) {
+#ifndef __cplusplus
         .on_new = NULL,
         .on_free = NULL,
         .on_push = NULL,
@@ -1214,6 +1250,9 @@ bool KLS_autoregion_on_new(struct Koliseo* kls)
         .on_temp_free = NULL,
         .on_temp_push = NULL,
         .on_temp_repush_last = NULL,
+#else
+        NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+#endif
     };
     if (data_pt->conf.kls_autoset_regions == 1) {
 #ifdef KLS_DEBUG_CORE
@@ -1390,6 +1429,7 @@ bool KLS_autoregion_on_temp_start(struct Koliseo_Temp* t_kls)
     assert(kls != NULL);
     KLS_Autoregion_Extension_Data *data_pt = (KLS_Autoregion_Extension_Data*) kls->extension_data;
     KLS_Hooks empty_hooks = KLS_CLIT(KLS_Hooks) {
+#ifndef __cplusplus
         .on_new = NULL,
         .on_free = NULL,
         .on_push = NULL,
@@ -1398,6 +1438,9 @@ bool KLS_autoregion_on_temp_start(struct Koliseo_Temp* t_kls)
         .on_temp_free = NULL,
         .on_temp_push = NULL,
         .on_temp_repush_last = NULL,
+#else
+        NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+#endif
     };
     if (data_pt->conf.kls_autoset_temp_regions == 1) {
 #ifdef KLS_DEBUG_CORE
