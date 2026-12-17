@@ -17,30 +17,44 @@
 */
 #include "koliseo.h"
 
+#ifndef __cplusplus
 KLS_Conf KLS_DEFAULT_CONF = {
     .collect_stats = false,
     .verbose_lvl = 0,
+    .log_fp = NULL,
+    .log_filepath = "",
     .block_while_has_temp = true,
     .allow_zerocount_push = false,
-    .log_fp = NULL,
     .growable = false,
     .ignore_hook_failures = false,
-    .log_filepath = "",
-    .err_handlers = {
+    .ignore_base_align = false,
+    .push_err_handler =
 #ifndef KOLISEO_HAS_LOCATE
-        .OOM_handler = &KLS_OOM_default_handler__,
-        .PTRDIFF_MAX_handler = &KLS_PTRDIFF_MAX_default_handler__,
-        .ZEROCOUNT_handler = &KLS_ZEROCOUNT_default_handler__,
-        .bridge_handler = &KLS_Push_Err_default_handler__,
+        &KLS_Push_Err_default_handler__,
 #else
-        .OOM_handler = &KLS_OOM_default_handler_dbg__,
-        .PTRDIFF_MAX_handler = &KLS_PTRDIFF_MAX_default_handler_dbg__,
-        .ZEROCOUNT_handler = &KLS_ZEROCOUNT_default_handler_dbg__,
-        .bridge_handler = &KLS_Push_Err_default_handler_dbg__,
+        &KLS_Push_Err_default_handler_dbg__,
 #endif // KOLISEO_HAS_LOCATE
-    },
 }; /**< Config used by any new Koliseo by default.*/
+#else
+KLS_Conf KLS_DEFAULT_CONF = {
+    false,
+    0,
+    NULL,
+    "",
+    true,
+    false,
+    false,
+    false,
+    false,
+#ifndef KOLISEO_HAS_LOCATE
+    &KLS_Push_Err_default_handler__,
+#else
+    &KLS_Push_Err_default_handler_dbg__,
+#endif // KOLISEO_HAS_LOCATE
+}; /**< Config used by any new Koliseo by default.*/
+#endif
 
+#ifndef __cplusplus
 KLS_Stats KLS_STATS_DEFAULT = {
     .tot_pushes = 0,
     .tot_temp_pushes = 0,
@@ -48,19 +62,9 @@ KLS_Stats KLS_STATS_DEFAULT = {
     .tot_temp_pops = 0,
     .tot_logcalls = 0,
 };
-
-const char* kls_push_error_strings[KLS_PUSH_ERROR_TOTAL_ERRORS] = {
-    [KLS_PUSH_OK] = "Success",
-    [KLS_PUSH_NULL] = "Koliseo was NULL",
-    [KLS_PUSH_SIZE_LT1] = "Size <1",
-    [KLS_PUSH_ALIGN_LT1] = "Align <1",
-    [KLS_PUSH_ALIGN_NOT_POW2] = "Align not power of 2",
-    [KLS_PUSH_NEGATIVE_COUNT] = "Negative count",
-    [KLS_PUSH_ZEROCOUNT] = "Zero count",
-    [KLS_PUSH_WITH_TEMP_ACTIVE] = "Push with active temp session",
-    [KLS_PUSH_PTRDIFF_MAX] = "PTRDIFF_MAX violation",
-    [KLS_PUSH_OOM] = "Out of memory",
-};
+#else
+KLS_Stats KLS_STATS_DEFAULT = { 0, 0, 0, 0, 0, };
+#endif
 
 #if KLS_USE_DEFAULT_PUSH_ERRBUF
 KLS_THREAD_LOCAL KLS_Push_Error kls__default_errbuf;
@@ -84,7 +88,40 @@ const char* kls_last_error_to_string(void)
 const char* kls_push_error_to_string(KLS_Push_Error e)
 {
     assert(e >= 0 && e < KLS_PUSH_ERROR_TOTAL_ERRORS);
-    return kls_push_error_strings[e];
+    switch (e) {
+    case KLS_PUSH_OK:
+        return "Success";
+    case KLS_PUSH_NULL:
+        return "Koliseo was NULL";
+    case KLS_PUSH_SIZE_LT1:
+        return "Size <1";
+    case KLS_PUSH_ALIGN_LT1:
+        return "Align <1";
+    case KLS_PUSH_ALIGN_NOT_POW2:
+        return "Align not power of 2";
+    case KLS_PUSH_OVERALIGNED:
+        return "Requested align > buffer alignment";
+    case KLS_PUSH_NEGATIVE_COUNT:
+        return "Negative count";
+    case KLS_PUSH_ZEROCOUNT:
+        return "Zero count";
+    case KLS_PUSH_WITH_TEMP_ACTIVE:
+        return "Push with active temp session";
+    case KLS_PUSH_PTRDIFF_MAX:
+        return "PTRDIFF_MAX violation";
+    case KLS_PUSH_OOM:
+        return "Out of memory";
+    case KLS_REPUSH_FOREIGN_POINTER:
+        return "Foreign pointer";
+    case KLS_REPUSH_NEGATIVE_OLD_COUNT:
+        return "Negative old_count";
+    case KLS_REPUSH_NEGATIVE_NEW_COUNT:
+        return "Negative new_count";
+    case KLS_REPUSH_SHRINK:
+        return "Old count <= new_count";
+    default:
+        return "Unknown error";
+    }
 }
 
 static bool kls_set_conf(Koliseo * kls, KLS_Conf conf);	//Declare function used internally by kls_new() and kls_new_conf()
@@ -116,90 +153,6 @@ int int_koliseo_version(void)
 #define KLS_ASAN_UNPOISON(addr, size) ((void)0)
 #endif // __SANITIZE_ADDRESS__
 
-/**
- * Used internally for handling Out-Of-Memory in push calls when no user handler is provided.
- * @param kls The Koliseo used in the push call
- * @param available The Koliseo's available memory
- * @param padding The current push call's padding
- * @param size The current push call's size
- * @param count The current push call's count
- * @see KLS_Conf
- */
-#ifndef KOLISEO_HAS_LOCATE
-void KLS_OOM_default_handler__(Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t count)
-#else
-void KLS_OOM_default_handler_dbg__(Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t count, Koliseo_Loc loc)
-#endif // KOLISEO_HAS_LOCATE
-{
-#ifndef KOLISEO_HAS_LOCATE
-    fprintf(stderr,
-            "[KLS]  Out of memory. size*count [%td] was bigger than available-padding [%td].\n",
-            size * count, available - padding);
-#else
-    fprintf(stderr,
-            "[KLS] " KLS_Loc_Fmt "Out of memory. size*count [%td] was bigger than available-padding [%td].\n",
-            KLS_Loc_Arg(loc),
-            size * count, available - padding);
-#endif // KOLISEO_HAS_LOCATE
-}
-
-#ifndef KOLISEO_HAS_LOCATE
-void KLS_PTRDIFF_MAX_default_handler__(struct Koliseo* kls, ptrdiff_t size, ptrdiff_t count)
-#else
-void KLS_PTRDIFF_MAX_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t size, ptrdiff_t count, Koliseo_Loc loc)
-#endif
-{
-#ifndef _WIN32
-#ifndef KOLISEO_HAS_LOCATE
-    fprintf(stderr,
-            "[KLS]  count [%td] was bigger than PTRDIFF_MAX/size [%li].\n",
-            count, PTRDIFF_MAX / size);
-#else
-    fprintf(stderr,
-            "[KLS] " KLS_Loc_Fmt "count [%td] was bigger than PTRDIFF_MAX/size [%li].\n",
-            KLS_Loc_Arg(loc),
-            count, PTRDIFF_MAX / size);
-#endif // KOLISEO_HAS_LOCATE
-#else
-#ifndef KOLISEO_HAS_LOCATE
-    fprintf(stderr,
-            "[KLS]  count [%td] was bigger than PTRDIFF_MAX/size [%lli].\n",
-            count, PTRDIFF_MAX / size);
-#else
-    fprintf(stderr,
-            "[KLS] " KLS_Loc_Fmt "count [%td] was bigger than PTRDIFF_MAX/size [%lli].\n",
-            KLS_Loc_Arg(loc),
-            count, PTRDIFF_MAX / size);
-#endif // KOLISEO_HAS_LOCATE
-#endif // _WIN32
-}
-
-/**
- * Used internally for handling zero-count in push calls when no user handler is provided.
- * @param kls The Koliseo used in the push call
- * @param available The Koliseo's available memory
- * @param padding The current push call's padding
- * @param size The current push call's size
- * @see KLS_Conf
- */
-#ifndef KOLISEO_HAS_LOCATE
-void KLS_ZEROCOUNT_default_handler__(Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size)
-#else
-void KLS_ZEROCOUNT_default_handler_dbg__(Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, Koliseo_Loc loc)
-#endif // KOLISEO_HAS_LOCATE
-{
-#ifndef KOLISEO_HAS_LOCATE
-    fprintf(stderr,
-            "[KLS]  Doing a zero-count push. size [%td] padding [%td] available [%td].\n",
-            size, padding, available);
-#else
-    fprintf(stderr,
-            "[KLS] " KLS_Loc_Fmt "Doing a zero-count push. size [%td] padding [%td] available [%td].\n",
-            KLS_Loc_Arg(loc),
-            size, padding, available);
-#endif // KOLISEO_HAS_LOCATE
-}
-
 #ifndef KOLISEO_HAS_LOCATE
 void KLS_Push_Err_default_handler__(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, KLS_Push_Error error, const char* caller_name)
 #else
@@ -212,6 +165,19 @@ void KLS_Push_Err_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t available
     case KLS_PUSH_OK: {
         assert(false);
         return;
+    }
+    break;
+    case KLS_PUSH_NULL: {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): NULL input.\n",
+                caller_name);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): NULL input.\n",
+                KLS_Loc_Arg(loc),
+                caller_name);
+#endif // KOLISEO_HAS_LOCATE
     }
     break;
     case KLS_PUSH_SIZE_LT1: {
@@ -259,6 +225,23 @@ void KLS_Push_Err_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t available
 #endif // KOLISEO_HAS_LOCATE
     }
     break;
+    case KLS_PUSH_OVERALIGNED: {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): align [%td] is greater than buffer alignment [%td].\n",
+                caller_name,
+                align,
+                kls->base_align);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): align [%td] is greater than buffer alignment [%td].\n",
+                KLS_Loc_Arg(loc),
+                caller_name,
+                align,
+                kls->base_align);
+#endif // KOLISEO_HAS_LOCATE
+    }
+    break;
     case KLS_PUSH_NEGATIVE_COUNT: {
 #ifndef KOLISEO_HAS_LOCATE
         fprintf(stderr,
@@ -275,26 +258,18 @@ void KLS_Push_Err_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t available
     }
     break;
     case KLS_PUSH_ZEROCOUNT: {
-        if (kls->conf.err_handlers.ZEROCOUNT_handler != NULL) {
 #ifndef KOLISEO_HAS_LOCATE
-            kls->conf.err_handlers.ZEROCOUNT_handler(kls, available, padding, size);
+        fprintf(stderr,
+                "[KLS] %s(): Doing a zero-count push. size [%td] padding [%td] available [%td].\n",
+                caller_name,
+                size, padding, available);
 #else
-            kls->conf.err_handlers.ZEROCOUNT_handler(kls, available, padding, size, loc);
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): Doing a zero-count push. size [%td] padding [%td] available [%td].\n",
+                KLS_Loc_Arg(loc),
+                caller_name,
+                size, padding, available);
 #endif // KOLISEO_HAS_LOCATE
-        } else {
-#ifndef KOLISEO_HAS_LOCATE
-            fprintf(stderr,
-                    "[KLS] %s(): Doing a zero-count push. size [%td] padding [%td] available [%td].\n",
-                    caller_name,
-                    size, padding, available);
-#else
-            fprintf(stderr,
-                    "[KLS] " KLS_Loc_Fmt "%s(): Doing a zero-count push. size [%td] padding [%td] available [%td].\n",
-                    KLS_Loc_Arg(loc),
-                    caller_name,
-                    size, padding, available);
-#endif // KOLISEO_HAS_LOCATE
-        }
     }
     break;
     case KLS_PUSH_WITH_TEMP_ACTIVE: {
@@ -307,64 +282,104 @@ void KLS_Push_Err_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t available
     }
     break;
     case KLS_PUSH_PTRDIFF_MAX: {
-        if (kls->conf.err_handlers.PTRDIFF_MAX_handler != NULL) {
-#ifndef KOLISEO_HAS_LOCATE
-            kls->conf.err_handlers.PTRDIFF_MAX_handler(kls, size, count);
-#else
-            kls->conf.err_handlers.PTRDIFF_MAX_handler(kls, size, count, loc);
-#endif // KOLISEO_HAS_LOCATE
-        } else { // Let's keep this here for now? It's the original part before adding KLS_PTRDIFF_MAX_default_handler__()
 #ifndef _WIN32
 #ifndef KOLISEO_HAS_LOCATE
-            fprintf(stderr,
-                    "[KLS] %s(): count [%td] was bigger than PTRDIFF_MAX/size [%li].\n",
-                    caller_name,
-                    count, PTRDIFF_MAX / size);
+        fprintf(stderr,
+                "[KLS] %s(): count [%td] was bigger than PTRDIFF_MAX/size [%li].\n",
+                caller_name,
+                count, PTRDIFF_MAX / size);
 #else
-            fprintf(stderr,
-                    "[KLS] " KLS_Loc_Fmt "%s(): count [%td] was bigger than PTRDIFF_MAX/size [%li].\n",
-                    KLS_Loc_Arg(loc),
-                    caller_name,
-                    count, PTRDIFF_MAX / size);
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): count [%td] was bigger than PTRDIFF_MAX/size [%li].\n",
+                KLS_Loc_Arg(loc),
+                caller_name,
+                count, PTRDIFF_MAX / size);
 #endif // KOLISEO_HAS_LOCATE
 #else
 #ifndef KOLISEO_HAS_LOCATE
-            fprintf(stderr,
-                    "[KLS] %s(): count [%td] was bigger than PTRDIFF_MAX/size [%lli].\n",
-                    caller_name,
-                    count, PTRDIFF_MAX / size);
+        fprintf(stderr,
+                "[KLS] %s(): count [%td] was bigger than PTRDIFF_MAX/size [%lli].\n",
+                caller_name,
+                count, PTRDIFF_MAX / size);
 #else
-            fprintf(stderr,
-                    "[KLS] " KLS_Loc_Fmt "%s(): count [%td] was bigger than PTRDIFF_MAX/size [%lli].\n",
-                    KLS_Loc_Arg(loc),
-                    caller_name,
-                    count, PTRDIFF_MAX / size);
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): count [%td] was bigger than PTRDIFF_MAX/size [%lli].\n",
+                KLS_Loc_Arg(loc),
+                caller_name,
+                count, PTRDIFF_MAX / size);
 #endif // KOLISEO_HAS_LOCATE
 #endif // _WIN32
-        }
     }
     break;
     case KLS_PUSH_OOM: {
-        if (kls->conf.err_handlers.OOM_handler != NULL) {
 #ifndef KOLISEO_HAS_LOCATE
-            kls->conf.err_handlers.OOM_handler(kls, available, padding, size, count);
+        fprintf(stderr,
+                "[KLS] %s(): Out of memory. size*count [%td] was bigger than available-padding [%td].\n",
+                caller_name,
+                size * count, available - padding);
 #else
-            kls->conf.err_handlers.OOM_handler(kls, available, padding, size, count, loc);
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): Out of memory. size*count [%td] was bigger than available-padding [%td].\n",
+                KLS_Loc_Arg(loc),
+                caller_name,
+                size * count, available - padding);
 #endif // KOLISEO_HAS_LOCATE
-        } else { // Let's keep this here for now? It's the original part before adding KLS_OOM_default_handler__()
+    }
+    break;
+    case KLS_REPUSH_FOREIGN_POINTER: {
 #ifndef KOLISEO_HAS_LOCATE
-            fprintf(stderr,
-                    "[KLS] %s(): Out of memory. size*count [%td] was bigger than available-padding [%td].\n",
-                    caller_name,
-                    size * count, available - padding);
+        fprintf(stderr,
+                "[KLS] %s(): Passed pointer does not belong to this Koliseo.\n",
+                caller_name);
 #else
-            fprintf(stderr,
-                    "[KLS] " KLS_Loc_Fmt "%s(): Out of memory. size*count [%td] was bigger than available-padding [%td].\n",
-                    KLS_Loc_Arg(loc),
-                    caller_name,
-                    size * count, available - padding);
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): Passed pointer does not belong to this Koliseo.\n",
+                KLS_Loc_Arg(loc),
+                caller_name);
 #endif // KOLISEO_HAS_LOCATE
-        }
+    }
+    break;
+    case KLS_REPUSH_NEGATIVE_OLD_COUNT: {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): old_count [%td] was < 0.\n",
+                caller_name,
+                count);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): old_count [%td] was < 0.\n",
+                KLS_Loc_Arg(loc),
+                caller_name,
+                count);
+#endif // KOLISEO_HAS_LOCATE
+    }
+    break;
+    case KLS_REPUSH_NEGATIVE_NEW_COUNT: {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): new_count [%td] was < 0.\n",
+                caller_name,
+                count);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): new_count [%td] was < 0.\n",
+                KLS_Loc_Arg(loc),
+                caller_name,
+                count);
+#endif // KOLISEO_HAS_LOCATE
+    }
+    break;
+    case KLS_REPUSH_SHRINK: {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): old_count <= new_count.\n",
+                caller_name);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): old_count <= new_count.\n",
+                KLS_Loc_Arg(loc),
+                caller_name);
+#endif // KOLISEO_HAS_LOCATE
     }
     break;
     default: {
@@ -381,55 +396,26 @@ void KLS_Push_Err_default_handler_dbg__(struct Koliseo* kls, ptrdiff_t available
  * Passes custom error handlers for errors in push calls.
  * @see KLS_Conf
  */
-KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath, KLS_Err_Handlers err_handlers)
+KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, bool ignore_base_align, FILE* log_fp, const char* log_filepath, KLS_Push_Err_Handler push_err_handler)
 {
-    KLS_Conf res = {0};
+    KLS_Conf res = KLS_DEFAULT_CONF;
     res.collect_stats = collect_stats;
     res.verbose_lvl = verbose_lvl;
     res.block_while_has_temp = block_while_has_temp;
     res.allow_zerocount_push = allow_zerocount_push;
     res.growable = growable;
     res.ignore_hook_failures = ignore_hook_failures;
+    res.ignore_base_align = ignore_base_align;
     res.log_fp = log_fp;
     res.log_filepath = log_filepath;
 
-    if (err_handlers.OOM_handler != NULL) {
-        res.err_handlers.OOM_handler = err_handlers.OOM_handler;
+    if (push_err_handler != NULL) {
+        res.push_err_handler = push_err_handler;
     } else {
 #ifndef KOLISEO_HAS_LOCATE
-        res.err_handlers.OOM_handler = &KLS_OOM_default_handler__;
+        res.push_err_handler = &KLS_Push_Err_default_handler__;
 #else
-        res.err_handlers.OOM_handler = &KLS_OOM_default_handler_dbg__;
-#endif // KOLISEO_HAS_LOCATE
-    }
-
-    if (err_handlers.PTRDIFF_MAX_handler != NULL) {
-        res.err_handlers.PTRDIFF_MAX_handler = err_handlers.PTRDIFF_MAX_handler;
-    } else {
-#ifndef KOLISEO_HAS_LOCATE
-        res.err_handlers.PTRDIFF_MAX_handler = &KLS_PTRDIFF_MAX_default_handler__;
-#else
-        res.err_handlers.PTRDIFF_MAX_handler = &KLS_PTRDIFF_MAX_default_handler_dbg__;
-#endif // KOLISEO_HAS_LOCATE
-    }
-
-    if (err_handlers.ZEROCOUNT_handler != NULL) {
-        res.err_handlers.ZEROCOUNT_handler = err_handlers.ZEROCOUNT_handler;
-    } else {
-#ifndef KOLISEO_HAS_LOCATE
-        res.err_handlers.ZEROCOUNT_handler = &KLS_ZEROCOUNT_default_handler__;
-#else
-        res.err_handlers.ZEROCOUNT_handler = &KLS_ZEROCOUNT_default_handler_dbg__;
-#endif // KOLISEO_HAS_LOCATE
-    }
-
-    if (err_handlers.bridge_handler != NULL) {
-        res.err_handlers.bridge_handler = err_handlers.bridge_handler;
-    } else {
-#ifndef KOLISEO_HAS_LOCATE
-        res.err_handlers.bridge_handler = &KLS_Push_Err_default_handler__;
-#else
-        res.err_handlers.bridge_handler = &KLS_Push_Err_default_handler_dbg__;
+        res.push_err_handler = &KLS_Push_Err_default_handler_dbg__;
 #endif // KOLISEO_HAS_LOCATE
     }
 
@@ -440,22 +426,65 @@ KLS_Conf kls_conf_init_handled(bool collect_stats, int verbose_lvl, bool block_w
  * Used to prepare a KLS_Conf.
  * @see KLS_Conf
  */
-KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, FILE* log_fp, const char* log_filepath)
+KLS_Conf kls_conf_init(bool collect_stats, int verbose_lvl, bool block_while_has_temp, bool allow_zerocount_push, bool growable, bool ignore_hook_failures, bool ignore_base_align, FILE* log_fp, const char* log_filepath)
 {
-    KLS_Err_Handlers err_handlers = KLS_DEFAULT_ERR_HANDLERS;
-    return kls_conf_init_handled(collect_stats, verbose_lvl, block_while_has_temp, allow_zerocount_push, growable, ignore_hook_failures, log_fp, log_filepath, err_handlers);
+    return kls_conf_init_handled(collect_stats, verbose_lvl, block_while_has_temp, allow_zerocount_push, growable, ignore_hook_failures, ignore_base_align, log_fp, log_filepath, KLS_DEFAULT_ERR_HANDLER);
+}
+
+/**
+ * Used to prepare a KLS_Alloc_Strat from a buffer.
+ * Sets align to 0, meaning that kls__deduce_align() will be used.
+ * Should not be used on wonky platforms.
+ * @see KLS_Alloc_Strat
+ * @see kls__deduce_align
+ */
+KLS_Alloc_Strat kls_alloc_strat_buf(char* buf)
+{
+    return kls_alloc_strat_buf_ex(buf, 0);
 }
 
 /**
  * Used to prepare a KLS_Alloc_Strat from a buffer.
  * @see KLS_Alloc_Strat
  */
-KLS_Alloc_Strat kls_alloc_strat_buf(char* buf)
+KLS_Alloc_Strat kls_alloc_strat_buf_ex(char* buf, ptrdiff_t align)
 {
-    return (KLS_Alloc_Strat) {
+#ifndef __cplusplus
+    return KLS_CLIT(KLS_Alloc_Strat) {
         .mode = KLS_ALLOC_MODE_MEM,
+        .func = KLS_CLIT(KLS_Alloc_Func_Meta) {
+            .alloc_func = NULL,
+            .free_func = NULL,
+            .owning = false,
+        },
         .mem = buf,
+        .align = align,
     };
+#else
+    return KLS_CLIT(KLS_Alloc_Strat) {
+        KLS_ALLOC_MODE_MEM,
+        KLS_CLIT(KLS_Alloc_Func_Meta) {
+            NULL,
+            NULL,
+            false,
+        },
+        buf,
+        align,
+    };
+#endif
+}
+
+/**
+ * Used to prepare a KLS_Alloc_Strat from a KLS_Alloc_Func_Meta.
+ * Sets align to 0, meaning that kls__deduce_align() will be used.
+ * Should not be used on wonky platforms.
+ * @see KLS_Alloc_Strat
+ * @see KLS_Alloc_Func_Meta
+ * @see kls__deduce_align
+ */
+KLS_Alloc_Strat kls_alloc_strat_func(KLS_Alloc_Func_Meta meta)
+{
+    return kls_alloc_strat_func_ex(meta, 0);
 }
 
 /**
@@ -463,12 +492,23 @@ KLS_Alloc_Strat kls_alloc_strat_buf(char* buf)
  * @see KLS_Alloc_Strat
  * @see KLS_Alloc_Func_Meta
  */
-KLS_Alloc_Strat kls_alloc_strat_func(KLS_Alloc_Func_Meta meta)
+KLS_Alloc_Strat kls_alloc_strat_func_ex(KLS_Alloc_Func_Meta meta, ptrdiff_t align)
 {
-    return (KLS_Alloc_Strat) {
+#ifndef __cplusplus
+    return KLS_CLIT(KLS_Alloc_Strat) {
         .mode = KLS_ALLOC_MODE_FUNC,
         .func = meta,
+        .mem = NULL,
+        .align = align,
     };
+#else
+    return KLS_CLIT(KLS_Alloc_Strat) {
+        KLS_ALLOC_MODE_FUNC,
+        meta,
+        NULL,
+        align,
+    };
+#endif
 }
 
 /**
@@ -491,19 +531,25 @@ void kls_dbg_features(void)
 #else
     bool kls_debug = false;
 #endif
+#ifdef KLS_PARANOID
+    bool kls_paranoid = true;
+#else
+    bool kls_paranoid = false;
+#endif
 #ifdef KOLISEO_HAS_EXPER
     bool kls_exper = true;
 #else
     bool kls_exper = false;
 #endif
-    bool features[4] = {
-        [0] = kls_debug,
-        [1] = kls_locate,
-        [2] = kls_default_push_errbuf,
-        [3] = kls_exper,
+    bool features[5] = {
+        kls_debug,
+        kls_locate,
+        kls_default_push_errbuf,
+        kls_paranoid,
+        kls_exper,
     };
     int total_enabled = 0;
-    for (int i=0; i<4; i++) {
+    for (int i=0; i<5; i++) {
         if (features[i]) {
             total_enabled += 1;
         }
@@ -523,6 +569,10 @@ void kls_dbg_features(void)
         }
         if (kls_default_push_errbuf) {
             fprintf(stderr, "default_push_errbuf%s", (total_enabled > 1 ? ", " : ""));
+            total_enabled -= 1;
+        }
+        if (kls_paranoid) {
+            fprintf(stderr, "paranoid%s", (total_enabled > 1 ? ", " : ""));
             total_enabled -= 1;
         }
         if (kls_exper) {
@@ -567,6 +617,17 @@ ptrdiff_t kls_get_available(const Koliseo * kls)
 }
 
 /**
+ * Returns the alignment of the backing buffer.
+ * @param kls The Koliseo at hand.
+ * @return A ptrdiff_t value for alignment of backing buffer.
+ */
+ptrdiff_t kls_get_base_align(const Koliseo * kls)
+{
+    assert(kls);
+    return kls->base_align;
+}
+
+/**
  * Returns wether the passed Koliseo has an active Koliseo_Temp session.
  * @param kls The Koliseo at hand.
  * @return A bool value for Koliseo_Temp session open status
@@ -595,7 +656,10 @@ void* kls__handle_push_result(Koliseo* kls, KLS_Push_Result r, ptrdiff_t size, p
 void* kls__handle_push_result_dbg(Koliseo* kls, KLS_Push_Result r, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, ptrdiff_t padding, const char* caller_name, Koliseo_Loc loc)
 #endif
 {
-    if (!kls) return NULL;
+    if (!kls) {
+        KLS_PANIC();
+        return NULL;
+    }
     Koliseo* current = kls;
     while (current->next != NULL) {
         current = current->next;
@@ -603,24 +667,14 @@ void* kls__handle_push_result_dbg(Koliseo* kls, KLS_Push_Result r, ptrdiff_t siz
     if (r.error) {
         const ptrdiff_t available = current->size - current->offset;
         assert(!r.p);
-        if (current->conf.err_handlers.bridge_handler) {
+        if (current->conf.push_err_handler) {
 #ifndef KOLISEO_HAS_LOCATE
-            current->conf.err_handlers.bridge_handler(current, available, padding, size, align, count, r.error, caller_name);
+            current->conf.push_err_handler(current, available, padding, size, align, count, r.error, caller_name);
 
 #else
-            current->conf.err_handlers.bridge_handler(current, available, padding, size, align, count, r.error, caller_name, loc);
+            current->conf.push_err_handler(current, available, padding, size, align, count, r.error, caller_name, loc);
 #endif
-            // We expect the handler to be [[noreturn]] but can't force it?
-            //
-            // TEMPORARY: return NULL anyway on OOM, PTRDIFF_MAX and ZEROCOUNT to avoid breaking change
-            //
-            if (r.error == KLS_PUSH_OOM || r.error == KLS_PUSH_PTRDIFF_MAX || r.error == KLS_PUSH_ZEROCOUNT) {
-                return NULL;
-            }
-
-#ifdef KLS_PANIC
             KLS_PANIC();
-#endif
             // Returning NULL after this
         } else {
             // We default to our internal returning handler
@@ -629,16 +683,7 @@ void* kls__handle_push_result_dbg(Koliseo* kls, KLS_Push_Result r, ptrdiff_t siz
 #else
             KLS_Push_Err_default_handler_dbg__(current, available, padding, size, align, count, r.error, caller_name, loc);
 #endif
-            //
-            // TEMPORARY: return NULL anyway on OOM, PTRDIFF_MAX and ZEROCOUNT to avoid breaking change
-            //
-            if (r.error == KLS_PUSH_OOM || r.error == KLS_PUSH_PTRDIFF_MAX || r.error == KLS_PUSH_ZEROCOUNT) {
-                return NULL;
-            }
-
-#ifdef KLS_PANIC
             KLS_PANIC();
-#endif
             // Returning NULL after this
         }
     }
@@ -680,6 +725,40 @@ void kls_log(Koliseo *kls, const char *tag, const char *format, ...)
 }
 
 /**
+ * Determines the largest power-of-two alignment satisfied by the
+ * given pointer address, using its integer representation.
+ *
+ * This relies on the platform representing pointers in a way that
+ * makes their least significant integer bits correspond to address
+ * alignment. This is common on conventional flat-address platforms,
+ * but is not guaranteed by the C standard.
+ *
+ * @param buf Pointer to the memory address to inspect. Must not be NULL.
+ * @return Largest power-of-two alignment satisfied by the address,
+ *         or 1 if UINTPTR_MAX is not defined.
+ * @note The result describes the actual address alignment, not
+ *       necessarily the alignment originally requested during allocation.
+ * @note The caller use the KLS_Alloc_Strat.align to provide an explicit
+ *       alignment on platforms where pointer-to-integer conversion does not
+ *       preserve address alignment information.
+ */
+ptrdiff_t kls__deduce_align(const char* buf)
+{
+    assert(buf);
+#ifdef UINTPTR_MAX
+    uintptr_t p = (uintptr_t)buf;
+    if (p == 0) return 1;
+    uintptr_t a = p & (uintptr_t)(0 - p);
+    if (a > PTRDIFF_MAX) {
+        return 1;
+    }
+    return (ptrdiff_t)a;
+#else
+    return 1;
+#endif
+}
+
+/**
  * Takes a ptrdiff_t size and an allocation strategy.
  * Additional arguments are for extensions.
  * Sets the KLS_Conf field to KLS_DEFAULT_CONF.
@@ -717,6 +796,18 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
     void *p = NULL;
     switch (alloc_strat.mode) {
     case KLS_ALLOC_MODE_FUNC: {
+        if (alloc_strat.align < 0) {
+#ifndef KOLISEO_HAS_LOCATE
+            fprintf(stderr,
+                    "[ERROR]    at %s():  invalid buffer alignment (%td): < 0.\n",
+                    __func__, alloc_strat.align);
+#else
+            fprintf(stderr,
+                    "[ERROR] " KLS_Loc_Fmt "%s():  invalid buffer alignment (%td): < 0.\n",
+                    KLS_Loc_Arg(loc), __func__, alloc_strat.align);
+#endif // KOLISEO_HAS_LOCATE
+            return NULL;
+        }
         if (!alloc_strat.func.alloc_func) {
 #ifndef KOLISEO_HAS_LOCATE
             fprintf(stderr,
@@ -741,6 +832,18 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
     }
     break;
     case KLS_ALLOC_MODE_MEM: {
+        if (alloc_strat.align < 0) {
+#ifndef KOLISEO_HAS_LOCATE
+            fprintf(stderr,
+                    "[ERROR]    at %s():  invalid buffer alignment (%td): < 0.\n",
+                    __func__, alloc_strat.align);
+#else
+            fprintf(stderr,
+                    "[ERROR] " KLS_Loc_Fmt "%s():  invalid buffer alignment (%td): < 0.\n",
+                    KLS_Loc_Arg(loc), __func__, alloc_strat.align);
+#endif // KOLISEO_HAS_LOCATE
+            return NULL;
+        }
         if (!alloc_strat.mem) {
 #ifndef KOLISEO_HAS_LOCATE
             fprintf(stderr,
@@ -775,8 +878,30 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
         //kls_log("KLS",msg);
         char h_size[200];
         kls_formatSize(size, h_size, sizeof(h_size));
-        Koliseo *kls = p;
-        kls->data = p;
+        Koliseo *kls = (Koliseo*)p;
+        kls->data = (char*)p;
+        if (alloc_strat.align == 0) {
+            kls->base_align = kls__deduce_align(kls->data);
+        } else {
+            const ptrdiff_t align = alloc_strat.align;
+            if (! ((align & (align - 1)) == 0)) {
+#ifndef KOLISEO_HAS_LOCATE
+                fprintf(stderr,
+                        "[ERROR]    at %s():  invalid buffer alignment (%td): not power of 2.\n",
+                        __func__, align);
+#else
+                fprintf(stderr,
+                        "[ERROR] " KLS_Loc_Fmt "%s():  invalid buffer alignment (%td): not power of 2.\n",
+                        KLS_Loc_Arg(loc), __func__, align);
+#endif // KOLISEO_HAS_LOCATE
+                if (alloc_strat.mode == KLS_ALLOC_MODE_FUNC && alloc_strat.func.owning) {
+                    assert(alloc_strat.func.free_func);
+                    alloc_strat.func.free_func(p);
+                }
+                return NULL;
+            }
+            kls->base_align = align;
+        }
         kls->size = size;
         kls->offset = sizeof(*kls);
         kls->prev_offset = kls->offset;
@@ -813,9 +938,9 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
                 kls + kls->offset);
 #endif
 
-        if (kls->hooks.on_new_handler != NULL) {
+        if (kls->hooks.on_new != NULL) {
             // Call on_new extension
-            if (!kls->hooks.on_new_handler(kls)) {
+            if (!kls->hooks.on_new(kls)) {
                 fprintf(stderr, "[ERROR]    [%s()]:  on_new handler failed.\n", __func__);
                 if (!kls->conf.ignore_hook_failures) return NULL;
             }
@@ -829,12 +954,12 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
         return NULL;
     }
 #ifdef KLS_DEBUG_CORE
-    Koliseo *kls_ref = p;
+    Koliseo *kls_ref = (Koliseo*)p;
     if (kls_ref->conf.verbose_lvl > 0) {
-        print_kls_2file(kls_ref->conf.log_fp, p);
+        print_kls_2file(kls_ref->conf.log_fp, (const Koliseo*)p);
     }
 #endif
-    return p;
+    return (Koliseo*)p;
 }
 
 /**
@@ -970,13 +1095,13 @@ Koliseo *kls_new_conf(ptrdiff_t size, KLS_Conf conf)
  * @param size The size for Koliseo data field.
  * @param output_path The filepath for log output.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
- * @param err_handlers The error handlers struct for errors in push calls.
+ * @param push_err_handler The error handler for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
  * @see kls_new_conf_alloc_ext()
  */
-Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user)
+Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Push_Err_Handler push_err_handler, KLS_Hooks ext_handlers, void* user)
 {
 
 #ifndef KLS_DEBUG_CORE
@@ -984,19 +1109,16 @@ Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_pat
             "[WARN]    %s(): KLS_DEBUG_CORE is not defined. No tracing allowed.\n",
             __func__);
 #endif
-    KLS_Conf k = (KLS_Conf) {
-        .collect_stats = true,.verbose_lvl =
-                             1,.log_filepath = output_path,
+    KLS_Conf k = KLS_DEFAULT_CONF;
+    k.collect_stats = true;
+    k.verbose_lvl = 1;
+    k.log_filepath = output_path;
+    k
 #ifndef KOLISEO_HAS_LOCATE
-                               .err_handlers.OOM_handler = (err_handlers.OOM_handler != NULL ? err_handlers.OOM_handler : &KLS_OOM_default_handler__),
-                               .err_handlers.PTRDIFF_MAX_handler = ( err_handlers.PTRDIFF_MAX_handler != NULL ? err_handlers.PTRDIFF_MAX_handler : &KLS_PTRDIFF_MAX_default_handler__),
-                               .err_handlers.bridge_handler = (err_handlers.bridge_handler != NULL ? err_handlers.bridge_handler : &KLS_Push_Err_default_handler__),
+    .push_err_handler = (push_err_handler != NULL ? push_err_handler : &KLS_Push_Err_default_handler__);
 #else
-                               .err_handlers.OOM_handler = (err_handlers.OOM_handler != NULL ? err_handlers.OOM_handler : &KLS_OOM_default_handler_dbg__),
-                               .err_handlers.PTRDIFF_MAX_handler = ( err_handlers.PTRDIFF_MAX_handler != NULL ? err_handlers.PTRDIFF_MAX_handler : &KLS_PTRDIFF_MAX_default_handler_dbg__),
-                               .err_handlers.bridge_handler = (err_handlers.bridge_handler != NULL ? err_handlers.bridge_handler : &KLS_Push_Err_default_handler_dbg__),
+    .push_err_handler = (push_err_handler != NULL ? push_err_handler : &KLS_Push_Err_default_handler_dbg__);
 #endif // KOLISEO_HAS_LOCATE
-    };
     return kls_new_conf_alloc_ext(size, k, alloc_strat, ext_handlers, user);
 }
 
@@ -1007,15 +1129,15 @@ Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_pat
  * @param size The size for Koliseo data field.
  * @param output_path The filepath for log output.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
- * @param err_handlers The error handlers struct for errors in push calls.
+ * @param push_err_handler The error handler for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
  * @see kls_new_conf_alloc()
  */
-Koliseo *kls_new_traced_alloc_handled(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers)
+Koliseo *kls_new_traced_alloc_handled(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat, KLS_Push_Err_Handler push_err_handler)
 {
-    return kls_new_traced_alloc_handled_ext(size, output_path, alloc_strat, err_handlers, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA);
+    return kls_new_traced_alloc_handled_ext(size, output_path, alloc_strat, push_err_handler, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA);
 }
 
 /**
@@ -1032,8 +1154,7 @@ Koliseo *kls_new_traced_alloc_handled(ptrdiff_t size, const char *output_path, K
  */
 Koliseo *kls_new_traced_ext(ptrdiff_t size, const char *output_path, KLS_Hooks ext_handlers, void* user)
 {
-    KLS_Err_Handlers err_handlers = KLS_DEFAULT_ERR_HANDLERS;
-    return kls_new_traced_alloc_handled_ext(size, output_path, KLS_DEFAULT_ALLOC_STRAT, err_handlers, ext_handlers, user);
+    return kls_new_traced_alloc_handled_ext(size, output_path, KLS_DEFAULT_ALLOC_STRAT, KLS_DEFAULT_ERR_HANDLER, ext_handlers, user);
 }
 
 /**
@@ -1050,8 +1171,7 @@ Koliseo *kls_new_traced_ext(ptrdiff_t size, const char *output_path, KLS_Hooks e
  */
 Koliseo *kls_new_traced_alloc(ptrdiff_t size, const char *output_path, KLS_Alloc_Strat alloc_strat)
 {
-    KLS_Err_Handlers err_handlers = KLS_DEFAULT_ERR_HANDLERS;
-    return kls_new_traced_alloc_handled(size, output_path, alloc_strat, err_handlers);
+    return kls_new_traced_alloc_handled(size, output_path, alloc_strat, KLS_DEFAULT_ERR_HANDLER);
 }
 
 /**
@@ -1076,15 +1196,15 @@ Koliseo *kls_new_traced(ptrdiff_t size, const char *output_path)
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a traced Koliseo, logging to the passed filepath.
  * @param size The size for Koliseo data field.
  * @param output_path The filepath for log output.
- * @param err_handlers The error handlers struct for errors in push calls.
+ * @param push_err_handler The error handler for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
  * @see kls_new_conf_alloc()
  */
-Koliseo *kls_new_traced_handled(ptrdiff_t size, const char *output_path, KLS_Err_Handlers err_handlers)
+Koliseo *kls_new_traced_handled(ptrdiff_t size, const char *output_path, KLS_Push_Err_Handler push_err_handler)
 {
-    return kls_new_traced_alloc_handled(size, output_path, KLS_DEFAULT_ALLOC_STRAT, err_handlers);
+    return kls_new_traced_alloc_handled(size, output_path, KLS_DEFAULT_ALLOC_STRAT, push_err_handler);
 }
 
 /**
@@ -1093,31 +1213,28 @@ Koliseo *kls_new_traced_handled(ptrdiff_t size, const char *output_path, KLS_Err
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a debug Koliseo (printing to stderr).
  * @param size The size for Koliseo data field.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
- * @param err_handlers The error handlers for errors in push calls.
+ * @param push_err_handler The error handler for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
  * @see kls_new_conf_alloc_ext()
  */
-Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers, KLS_Hooks ext_handlers, void* user)
+Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Push_Err_Handler push_err_handler, KLS_Hooks ext_handlers, void* user)
 {
 #ifndef KLS_DEBUG_CORE
     fprintf(stderr,
             "[WARN]    %s(): KLS_DEBUG_CORE is not defined. No debugging support.\n",
             __func__);
 #endif
-    KLS_Conf k = (KLS_Conf) {
-        .collect_stats = true,.verbose_lvl = 0,
+    KLS_Conf k = KLS_DEFAULT_CONF;
+    k.collect_stats = true;
+    k.verbose_lvl = 0;
+    k
 #ifndef KOLISEO_HAS_LOCATE
-        .err_handlers.OOM_handler = ( err_handlers.OOM_handler != NULL ? err_handlers.OOM_handler : &KLS_OOM_default_handler__),
-        .err_handlers.PTRDIFF_MAX_handler = ( err_handlers.PTRDIFF_MAX_handler != NULL ? err_handlers.PTRDIFF_MAX_handler : &KLS_PTRDIFF_MAX_default_handler__),
-        .err_handlers.bridge_handler = (err_handlers.bridge_handler != NULL ? err_handlers.bridge_handler : &KLS_Push_Err_default_handler__),
+    .push_err_handler = (push_err_handler != NULL ? push_err_handler : &KLS_Push_Err_default_handler__);
 #else
-        .err_handlers.OOM_handler = ( err_handlers.OOM_handler != NULL ? err_handlers.OOM_handler : &KLS_OOM_default_handler_dbg__),
-        .err_handlers.PTRDIFF_MAX_handler = ( err_handlers.PTRDIFF_MAX_handler != NULL ? err_handlers.PTRDIFF_MAX_handler : &KLS_PTRDIFF_MAX_default_handler_dbg__),
-        .err_handlers.bridge_handler = (err_handlers.bridge_handler != NULL ? err_handlers.bridge_handler : &KLS_Push_Err_default_handler_dbg__),
+    .push_err_handler = (push_err_handler != NULL ? push_err_handler : &KLS_Push_Err_default_handler_dbg__);
 #endif // KOLISEO_HAS_LOCATE
-    };
     Koliseo * kls = kls_new_conf_alloc_ext(size, k, alloc_strat, ext_handlers, user);
     kls->conf.verbose_lvl = 1;
     return kls;
@@ -1128,15 +1245,15 @@ Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, KLS_Alloc_Strat alloc_str
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a debug Koliseo (printing to stderr).
  * @param size The size for Koliseo data field.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
- * @param err_handlers The error handlers for errors in push calls.
+ * @param push_err_handler The error handler for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
  * @see kls_new_conf()
  */
-Koliseo *kls_new_dbg_alloc_handled(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Err_Handlers err_handlers)
+Koliseo *kls_new_dbg_alloc_handled(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_Push_Err_Handler push_err_handler)
 {
-    return kls_new_dbg_alloc_handled_ext(size, alloc_strat, err_handlers, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA);
+    return kls_new_dbg_alloc_handled_ext(size, alloc_strat, push_err_handler, KLS_DEFAULT_HOOKS, KLS_DEFAULT_EXTENSION_DATA);
 }
 
 /**
@@ -1151,8 +1268,7 @@ Koliseo *kls_new_dbg_alloc_handled(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, 
  */
 Koliseo *kls_new_dbg_ext(ptrdiff_t size, KLS_Hooks ext_handlers, void* user)
 {
-    KLS_Err_Handlers err_handlers = KLS_DEFAULT_ERR_HANDLERS;
-    return kls_new_dbg_alloc_handled_ext(size, KLS_DEFAULT_ALLOC_STRAT, err_handlers, ext_handlers, user);
+    return kls_new_dbg_alloc_handled_ext(size, KLS_DEFAULT_ALLOC_STRAT, KLS_DEFAULT_ERR_HANDLER, ext_handlers, user);
 }
 
 /**
@@ -1167,8 +1283,7 @@ Koliseo *kls_new_dbg_ext(ptrdiff_t size, KLS_Hooks ext_handlers, void* user)
  */
 Koliseo *kls_new_dbg_alloc(ptrdiff_t size, KLS_Alloc_Strat alloc_strat)
 {
-    KLS_Err_Handlers err_handlers = KLS_DEFAULT_ERR_HANDLERS;
-    return kls_new_dbg_alloc_handled(size, alloc_strat, err_handlers);
+    return kls_new_dbg_alloc_handled(size, alloc_strat, KLS_DEFAULT_ERR_HANDLER);
 }
 
 /**
@@ -1189,15 +1304,15 @@ Koliseo *kls_new_dbg(ptrdiff_t size)
  * Takes a ptrdiff_t size and returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a debug Koliseo (printing to stderr).
  * @param size The size for Koliseo data field.
- * @param err_handlers The error handlers for errors in push calls.
+ * @param push_err_handler The error handler for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
  * @see kls_new_conf()
  */
-Koliseo *kls_new_dbg_handled(ptrdiff_t size, KLS_Err_Handlers err_handlers)
+Koliseo *kls_new_dbg_handled(ptrdiff_t size, KLS_Push_Err_Handler push_err_handler)
 {
-    return kls_new_dbg_alloc_handled(size, KLS_DEFAULT_ALLOC_STRAT, err_handlers);
+    return kls_new_dbg_alloc_handled(size, KLS_DEFAULT_ALLOC_STRAT, push_err_handler);
 }
 
 static bool kls__allows_growing(const Koliseo* kls)
@@ -1263,57 +1378,21 @@ bool kls_set_conf(Koliseo *kls, KLS_Conf conf)
 #endif // KLS_DEBUG_CORE
     }
 
-    if (conf.err_handlers.OOM_handler == NULL) {
+    if (conf.push_err_handler == NULL) {
         fprintf(stderr,
-                "[ERROR]    at %s():  passed OOM_handler is NULL. Using default.\n",
+                "[ERROR]    at %s():  passed push_err_handler is NULL. Using default.\n",
                 __func__);
 #ifdef KLS_DEBUG_CORE
 #ifdef KLS_SETCONF_DEBUG
         kls_log(kls, "KLS",
-                "[%s()]:  Passed OOM_handler was NULL, using default.",
+                "[%s()]:  Passed push_err_handler was NULL, using default.",
                 __func__);
 #endif
 #endif // KLS_DEBUG_CORE
 #ifndef KOLISEO_HAS_LOCATE
-        kls->conf.err_handlers.OOM_handler = &KLS_OOM_default_handler__;
+        kls->conf.push_err_handler = &KLS_Push_Err_default_handler__;
 #else
-        kls->conf.err_handlers.OOM_handler = &KLS_OOM_default_handler_dbg__;
-#endif
-    }
-
-    if (conf.err_handlers.PTRDIFF_MAX_handler == NULL) {
-        fprintf(stderr,
-                "[ERROR]    at %s():  passed PTRDIFF_MAX_handler is NULL. Using default.\n",
-                __func__);
-#ifdef KLS_DEBUG_CORE
-#ifdef KLS_SETCONF_DEBUG
-        kls_log(kls, "KLS",
-                "[%s()]:  Passed PTRDIFF_MAX_handler was NULL, using default.",
-                __func__);
-#endif
-#endif // KLS_DEBUG_CORE
-#ifndef KOLISEO_HAS_LOCATE
-        kls->conf.err_handlers.PTRDIFF_MAX_handler = &KLS_PTRDIFF_MAX_default_handler__;
-#else
-        kls->conf.err_handlers.PTRDIFF_MAX_handler = &KLS_PTRDIFF_MAX_default_handler_dbg__;
-#endif
-    }
-
-    if (conf.err_handlers.bridge_handler == NULL) {
-        fprintf(stderr,
-                "[ERROR]    at %s():  passed bridge_handler is NULL. Using default.\n",
-                __func__);
-#ifdef KLS_DEBUG_CORE
-#ifdef KLS_SETCONF_DEBUG
-        kls_log(kls, "KLS",
-                "[%s()]:  Passed bridge_handler was NULL, using default.",
-                __func__);
-#endif
-#endif // KLS_DEBUG_CORE
-#ifndef KOLISEO_HAS_LOCATE
-        kls->conf.err_handlers.bridge_handler = &KLS_Push_Err_default_handler__;
-#else
-        kls->conf.err_handlers.bridge_handler = &KLS_Push_Err_default_handler_dbg__;
+        kls->conf.push_err_handler = &KLS_Push_Err_default_handler_dbg__;
 #endif
     }
 
@@ -1379,36 +1458,53 @@ KLS_Push_Result kls__advance(Koliseo* kls, ptrdiff_t size, ptrdiff_t align, ptrd
 KLS_Push_Result kls__advance_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, ptrdiff_t* padding, const char* caller_name, Koliseo_Loc loc)
 #endif // KOLISEO_HAS_LOCATE
 {
+    KLS_Push_Result res = {
+#ifndef __cplusplus
+        .p = NULL,
+        .error = KLS_PUSH_NULL,
+#else
+        NULL,
+        KLS_PUSH_NULL,
+#endif
+    };
     if (kls == NULL) {
         fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo was NULL.\n", caller_name);
-        return (KLS_Push_Result) {
-            .p = NULL,
-            .error = KLS_PUSH_NULL,
-        };
+        res.p = NULL;
+        res.error = KLS_PUSH_NULL;
+        return res;
     }
     if ((kls->has_temp) && (kls->conf.block_while_has_temp)) {
-        return (KLS_Push_Result) {
-            .p = NULL,
-            .error = KLS_PUSH_WITH_TEMP_ACTIVE,
-        };
+        res.p = NULL;
+        res.error = KLS_PUSH_WITH_TEMP_ACTIVE;
+        return res;
     }
 
 #ifndef KOLISEO_HAS_LOCATE
-    KLS_Push_Error res = kls__check_available(kls, size, align, count, __func__);
+    KLS_Push_Error err = kls__check_available(kls, size, align, count, __func__);
 #else
-    KLS_Push_Error res = kls__check_available_dbg(kls, size, align, count, __func__, loc);
+    KLS_Push_Error err = kls__check_available_dbg(kls, size, align, count, __func__, loc);
 #endif
-    if (res != 0) {
-        return (KLS_Push_Result) {
-            .p = NULL,
-            .error = res,
-        };
+    if (err != 0) {
+        res.p = NULL;
+        res.error = err;
+        return res;
     }
     Koliseo* current = kls;
     while (current->next != NULL) {
         current = current->next;
     }
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+    assert(current->offset >= 0);
+    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current->data
+                     + (uintptr_t)current->offset;
+
+    const ptrdiff_t pad =
+        (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+    /* Require the backing buffer to satisfy the alignment invariant. */
     const ptrdiff_t pad = -current->offset & (align - 1);
+#endif
     *padding = pad;
     char *p = current->data + current->offset + pad;
     current->prev_offset = current->offset;
@@ -1426,10 +1522,9 @@ KLS_Push_Result kls__advance_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t align, 
     if (current->conf.collect_stats) {
         current->stats.tot_pushes += 1;
     }
-    return (KLS_Push_Result) {
-        .p = p,
-        .error = KLS_PUSH_OK,
-    };
+    res.p = p;
+    res.error = KLS_PUSH_OK;
+    return res;
 }
 
 /**
@@ -1468,8 +1563,26 @@ KLS_Push_Error kls__check_available_nogrow_dbg(Koliseo* kls, ptrdiff_t size, ptr
     while (current->next != NULL) {
         current = current->next;
     }
+#if !defined(UINTPTR_MAX) || !defined(KLS_USE_ADDR_ALIGN)
+    assert(current->base_align >= 1);
+    assert((current->base_align & (current->base_align - 1)) == 0);
+    if (!kls->conf.ignore_base_align && align > current->base_align) {
+        return KLS_PUSH_OVERALIGNED;
+    }
+#endif
     const ptrdiff_t available = current->size - current->offset;
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+    assert(current->offset >= 0);
+    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current->data
+                     + (uintptr_t)current->offset;
+
+    const ptrdiff_t padding =
+        (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+    /* Require the backing buffer to satisfy the alignment invariant. */
     const ptrdiff_t padding = -current->offset & (align - 1);
+#endif
     if (count == 0) {
         if (!current->conf.allow_zerocount_push) {
             return KLS_PUSH_ZEROCOUNT;
@@ -1515,8 +1628,20 @@ KLS_Push_Error kls__check_available_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t 
     while (current->next != NULL) {
         current = current->next;
     }
+    assert(current->data);
 
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+    assert(current->offset >= 0);
+    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current->data
+                     + (uintptr_t)current->offset;
+
+    const ptrdiff_t padding =
+        (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+    /* Require the backing buffer to satisfy the alignment invariant. */
     const ptrdiff_t padding = -current->offset & (align - 1);
+#endif
 
     KLS_Push_Error e =
 #ifndef KOLISEO_HAS_LOCATE
@@ -1562,38 +1687,56 @@ KLS_Push_Result kls__temp_advance(Koliseo_Temp* kls_t, ptrdiff_t size, ptrdiff_t
 KLS_Push_Result kls__temp_advance_dbg(Koliseo_Temp* kls_t, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, ptrdiff_t* padding, const char* caller_name, Koliseo_Loc loc)
 #endif // KOLISEO_HAS_LOCATE
 {
+    KLS_Push_Result res = {
+#ifndef __cplusplus
+        .p = NULL,
+        .error = KLS_PUSH_NULL,
+#else
+        NULL,
+        KLS_PUSH_NULL,
+#endif
+    };
+
     if (kls_t == NULL) {
         fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo_Temp was NULL.\n", caller_name);
-        return (KLS_Push_Result) {
-            .p = NULL,
-            .error = KLS_PUSH_NULL,
-        };
+        res.p = NULL;
+        res.error = KLS_PUSH_NULL;
+        return res;
     }
     Koliseo *kls = kls_t->kls;
     if (kls == NULL) {
         fprintf(stderr, "[ERROR] [%s()]: Referred Koliseo was NULL.\n",
                 __func__);
-        return (KLS_Push_Result) {
-            .p = NULL,
-            .error = KLS_PUSH_NULL,
-        };
+        res.p = NULL;
+        res.error = KLS_PUSH_NULL;
+        return res;
     }
 #ifndef KOLISEO_HAS_LOCATE
-    KLS_Push_Error res = kls__check_available(kls, size, align, count, __func__);
+    KLS_Push_Error err = kls__check_available(kls, size, align, count, __func__);
 #else
-    KLS_Push_Error res = kls__check_available_dbg(kls, size, align, count, __func__, loc);
+    KLS_Push_Error err = kls__check_available_dbg(kls, size, align, count, __func__, loc);
 #endif
-    if (res != 0) {
-        return (KLS_Push_Result) {
-            .p = NULL,
-            .error = res,
-        };
+    if (err != 0) {
+        res.p = NULL;
+        res.error = err;
+        return res;
     }
     Koliseo* current = kls;
     while (current->next != NULL) {
         current = current->next;
     }
-    ptrdiff_t pad = -current->offset & (align - 1);
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+    assert(current->offset >= 0);
+    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current->data
+                     + (uintptr_t)current->offset;
+
+    const ptrdiff_t pad =
+        (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+    /* Require the backing buffer to satisfy the alignment invariant. */
+    const ptrdiff_t pad = -current->offset & (align - 1);
+#endif
     char *p = current->data + current->offset + pad;
     *padding = pad;
     current->prev_offset = current->offset;
@@ -1611,10 +1754,9 @@ KLS_Push_Result kls__temp_advance_dbg(Koliseo_Temp* kls_t, ptrdiff_t size, ptrdi
     if (current->conf.collect_stats) {
         current->stats.tot_temp_pushes += 1;
     }
-    return (KLS_Push_Result) {
-        .p = p,
-        .error = KLS_PUSH_OK,
-    };
+    res.p = p;
+    res.error = KLS_PUSH_OK;
+    return res;
 }
 
 bool kls__try_grow(Koliseo* kls, ptrdiff_t needed)
@@ -1627,7 +1769,7 @@ bool kls__try_grow(Koliseo* kls, ptrdiff_t needed)
     assert(kls->next == NULL);
     ptrdiff_t new_size = KLS_MAX(kls->size * 2, needed);
     KLS_Hooks hooks = kls->hooks;
-    hooks.on_new_handler = NULL; // We don't want the extension handler to run again on the tail
+    hooks.on_new = NULL; // We don't want the extension handler to run again on the tail
     // since the extension_data is shared
     Koliseo* new_kls = kls_new_conf_alloc_ext(new_size, kls->conf, KLS_DEFAULT_ALLOC_STRAT, hooks, kls->extension_data);
     kls_log(kls, "DEBUG", "%s(): growing Koliseo, new size: {%td}", __func__, new_size);
@@ -1687,7 +1829,10 @@ void *kls_push_zero_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
     if (res.error != KLS_PUSH_OK && error) *error = res.error;
     void* p = kls__handle_push_result_dbg(kls, res, size, align, count, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
-    if (!p) return NULL;
+    if (!p) {
+        KLS_PANIC();
+        return NULL;
+    }
     //Zero new area
     memset(p, 0, size * count);
     return p;
@@ -1724,7 +1869,10 @@ void *kls_push_zero_ext_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
     if (res.error != KLS_PUSH_OK && error) *error = res.error;
     void* p = kls__handle_push_result_dbg(kls, res, size, align, count, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
-    if (!p) return NULL;
+    if (!p) {
+        KLS_PANIC();
+        return NULL;
+    }
     //Zero new area
     memset(p, 0, size * count);
 
@@ -1733,7 +1881,7 @@ void *kls_push_zero_ext_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
         current = current->next;
     }
 
-    if (current->hooks.on_push_handler != NULL) {
+    if (current->hooks.on_push != NULL) {
         /*
         struct KLS_EXTENSION_AR_DEFAULT_ARGS {
             const char* region_name;
@@ -1749,15 +1897,18 @@ void *kls_push_zero_ext_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
             .region_desc_len = strlen(KOLISEO_DEFAULT_REGION_DESC),
             .region_type = KLS_None
         };
-        kls->hooks.on_push_handler(kls, padding, (void*)&ar_args);
+        kls->hooks.on_push(kls, padding, (void*)&ar_args);
         */
 #ifndef KOLISEO_HAS_LOCATE
-        if (!current->hooks.on_push_handler(current, padding, __func__, NULL)) {
+        if (!current->hooks.on_push(current, padding, __func__, NULL)) {
 #else
-        if (!current->hooks.on_push_handler(current, padding, __func__, NULL, loc)) {
+        if (!current->hooks.on_push(current, padding, __func__, NULL, loc)) {
 #endif // KOLISEO_HAS_LOCATE
             fprintf(stderr, "[ERROR]    [%s()]:  on_push handler failed.\n", __func__);
-            if (!current->conf.ignore_hook_failures) return NULL;
+            if (!current->conf.ignore_hook_failures) {
+                KLS_PANIC();
+                return NULL;
+            }
         }
     }
     return p;
@@ -1769,6 +1920,7 @@ char* kls_vsprintf(Koliseo* kls, const char* fmt, va_list args)
 char* kls_vsprintf_dbg(Koliseo* kls, Koliseo_Loc loc, const char* fmt, va_list args)
 #endif // KOLISEO_HAS_LOCATE
 {
+    assert(kls);
     va_list args_copy;
     va_copy(args_copy, args);
     int len = vsnprintf(NULL, 0, fmt, args);
@@ -1778,6 +1930,10 @@ char* kls_vsprintf_dbg(Koliseo* kls, Koliseo_Loc loc, const char* fmt, va_list a
     KLS_Push_Error error = 0;
     char* str = kls_push_zero_ext_dbg(kls, sizeof(char), KLS_ALIGNOF(char), len+1, &error, loc);
 #endif // KOLISEO_HAS_LOCATE
+    if (!str) {
+        va_end(args_copy);
+        return NULL;
+    }
     vsnprintf(str, len+1, fmt, args_copy);
     va_end(args_copy);
     return str;
@@ -1843,19 +1999,25 @@ void *kls_temp_push_zero_ext_dbg(Koliseo_Temp *t_kls, ptrdiff_t size,
     if (res.error != KLS_PUSH_OK && error) *error = res.error;
     void* p = kls__handle_push_result_dbg(current, res, size, align, count, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
-    if (!p) return NULL;
+    if (!p) {
+        KLS_PANIC();
+        return NULL;
+    }
     //Zero new area
     memset(p, 0, size * count);
 
-    if (current->hooks.on_temp_push_handler != NULL) {
+    if (current->hooks.on_temp_push != NULL) {
         // Call on_temp_push extension with empty user arg
 #ifndef KOLISEO_HAS_LOCATE
-        if (!current->hooks.on_temp_push_handler(t_kls, padding, __func__, NULL)) {
+        if (!current->hooks.on_temp_push(t_kls, padding, __func__, NULL)) {
 #else
-        if (!current->hooks.on_temp_push_handler(t_kls, padding, __func__, NULL, loc)) {
+        if (!current->hooks.on_temp_push(t_kls, padding, __func__, NULL, loc)) {
 #endif
             fprintf(stderr, "[ERROR]     [%s()]:  on_temp_push handler failed.\n", __func__);
-            if (!current->conf.ignore_hook_failures) return NULL;
+            if (!current->conf.ignore_hook_failures) {
+                KLS_PANIC();
+                return NULL;
+            }
         }
     }
     return p;
@@ -1876,6 +2038,10 @@ char* kls_temp_vsprintf_dbg(Koliseo_Temp* kls_t, Koliseo_Loc loc, const char* fm
     KLS_Push_Error error = 0;
     char* str = kls_temp_push_zero_ext_dbg(kls_t, sizeof(char), KLS_ALIGNOF(char), len+1, &error, loc);
 #endif // KOLISEO_HAS_LOCATE
+    if (!str) {
+        va_end(args_copy);
+        return NULL;
+    }
     vsnprintf(str, len+1, fmt, args_copy);
     va_end(args_copy);
     return str;
@@ -1906,11 +2072,11 @@ char* kls_temp_sprintf_dbg(Koliseo_Temp* kls_t, Koliseo_Loc loc, const char* fmt
 }
 
 /**
- * Takes a Koliseo pointer, and a void pointer to a memory region. Checks if the passed Koliseo contains the passed address.
+ * Takes a Koliseo pointer, and a char pointer to a memory region. Checks if the passed Koliseo contains the passed address.
  * @param kls The Koliseo at hand.
  * @param ptr The pointer to check.
  */
-bool kls_contains_pointer(const Koliseo *kls, const void *ptr)
+bool kls_contains_pointer(const Koliseo *kls, const char *ptr)
 {
     const char *p = ptr;
 
@@ -1922,6 +2088,134 @@ bool kls_contains_pointer(const Koliseo *kls, const void *ptr)
     }
 
     return false;
+}
+
+#ifndef KOLISEO_HAS_LOCATE
+KLS_Push_Error kls__check_repush(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
+                                 ptrdiff_t old_count, ptrdiff_t new_count)
+#else
+KLS_Push_Error kls__check_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
+                                     ptrdiff_t old_count, ptrdiff_t new_count, Koliseo_Loc loc)
+#endif
+{
+    if (!kls) {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): kls was NULL.\n",
+                __func__);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): kls was NULL.\n",
+                KLS_Loc_Arg(loc),
+                __func__);
+#endif // KOLISEO_HAS_LOCATE
+        return KLS_PUSH_NULL;
+    }
+    if (!old) {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): old was NULL.\n",
+                __func__);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): old was NULL.\n",
+                KLS_Loc_Arg(loc),
+                __func__);
+#endif // KOLISEO_HAS_LOCATE
+        return KLS_PUSH_NULL;
+    }
+    if (!kls_contains_pointer(kls, (char*)old)) {
+        fprintf(stderr,
+                "[KLS] %s(): pointer %p does not belong to this Koliseo.\n",
+                __func__,
+                old);
+        return KLS_REPUSH_FOREIGN_POINTER;
+    }
+    if (old_count < 0) {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): old_count [%td] was < 0.\n",
+                __func__,
+                old_count);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): old_count [%td] was < 0.\n",
+                KLS_Loc_Arg(loc),
+                __func__,
+                old_count);
+#endif // KOLISEO_HAS_LOCATE
+        return KLS_REPUSH_NEGATIVE_OLD_COUNT;
+    }
+    if (new_count < 0) {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): new_count [%td] was < 0.\n",
+                __func__,
+                new_count);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): new_count [%td] was < 0.\n",
+                KLS_Loc_Arg(loc),
+                __func__,
+                new_count);
+#endif // KOLISEO_HAS_LOCATE
+        return KLS_REPUSH_NEGATIVE_NEW_COUNT;
+    }
+    if (size < 1) {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): size [%td] was < 1.\n",
+                __func__,
+                size);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): size [%td] was < 1.\n",
+                KLS_Loc_Arg(loc),
+                __func__,
+                size);
+#endif // KOLISEO_HAS_LOCATE
+        return KLS_PUSH_SIZE_LT1;
+    }
+    if (align < 1) {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): align [%td] was < 1.\n",
+                __func__,
+                align);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): align [%td] was < 1.\n",
+                KLS_Loc_Arg(loc),
+                __func__,
+                align);
+#endif // KOLISEO_HAS_LOCATE
+        return KLS_PUSH_ALIGN_LT1;
+    }
+    if (! ((align & (align - 1)) == 0)) {
+#ifndef KOLISEO_HAS_LOCATE
+        fprintf(stderr,
+                "[KLS] %s(): align [%td] was not a power of 2.\n",
+                __func__,
+                align);
+#else
+        fprintf(stderr,
+                "[KLS] " KLS_Loc_Fmt "%s(): align [%td] was not a power of 2.\n",
+                KLS_Loc_Arg(loc),
+                __func__,
+                align);
+#endif // KOLISEO_HAS_LOCATE
+        return KLS_PUSH_ALIGN_NOT_POW2;
+    }
+    if (old_count >= new_count) return KLS_REPUSH_SHRINK;
+
+    if (old_count > PTRDIFF_MAX / size) {
+        return KLS_PUSH_PTRDIFF_MAX;
+    }
+
+    if (new_count > PTRDIFF_MAX / size) {
+        return KLS_PUSH_PTRDIFF_MAX;
+    }
+    return KLS_PUSH_OK;
 }
 
 /**
@@ -1944,134 +2238,66 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
                      ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error, Koliseo_Loc loc)
 #endif // KOLISEO_HAS_LOCATE
 {
-    if (!old) {
-#ifndef KOLISEO_HAS_LOCATE
-        fprintf(stderr,
-                "[KLS] %s(): old was NULL.\n",
-                __func__);
-#else
-        fprintf(stderr,
-                "[KLS] " KLS_Loc_Fmt "%s(): old was NULL.\n",
-                KLS_Loc_Arg(loc),
-                __func__);
-#endif // KOLISEO_HAS_LOCATE
-        KLS_OPTIONAL_PANIC();
+    if (!kls) {
+        KLS_PANIC();
+        if (error) *error = KLS_PUSH_NULL;
         return NULL;
     }
-    if (!kls_contains_pointer(kls, old)) {
-        fprintf(stderr,
-                "[KLS] %s(): pointer %p does not belong to this Koliseo.\n",
-                __func__,
-                old);
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-    if (old_count < 0) {
+    KLS_Push_Error err =
 #ifndef KOLISEO_HAS_LOCATE
-        fprintf(stderr,
-                "[KLS] %s(): old_count [%td] was < 0.\n",
-                __func__,
-                old_count);
+        kls__check_repush(kls, old, size, align, old_count, new_count);
 #else
-        fprintf(stderr,
-                "[KLS] " KLS_Loc_Fmt "%s(): old_count [%td] was < 0.\n",
-                KLS_Loc_Arg(loc),
-                __func__,
-                old_count);
-#endif // KOLISEO_HAS_LOCATE
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-    if (new_count < 0) {
-#ifndef KOLISEO_HAS_LOCATE
-        fprintf(stderr,
-                "[KLS] %s(): new_count [%td] was < 0.\n",
-                __func__,
-                new_count);
-#else
-        fprintf(stderr,
-                "[KLS] " KLS_Loc_Fmt "%s(): new_count [%td] was < 0.\n",
-                KLS_Loc_Arg(loc),
-                __func__,
-                new_count);
-#endif // KOLISEO_HAS_LOCATE
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-    if (size < 1) {
-#ifndef KOLISEO_HAS_LOCATE
-        fprintf(stderr,
-                "[KLS] %s(): size [%td] was < 1.\n",
-                __func__,
-                size);
-#else
-        fprintf(stderr,
-                "[KLS] " KLS_Loc_Fmt "%s(): size [%td] was < 1.\n",
-                KLS_Loc_Arg(loc),
-                __func__,
-                size);
-#endif // KOLISEO_HAS_LOCATE
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-    if (align < 1) {
-#ifndef KOLISEO_HAS_LOCATE
-        fprintf(stderr,
-                "[KLS] %s(): align [%td] was < 1.\n",
-                __func__,
-                align);
-#else
-        fprintf(stderr,
-                "[KLS] " KLS_Loc_Fmt "%s(): align [%td] was < 1.\n",
-                KLS_Loc_Arg(loc),
-                __func__,
-                align);
-#endif // KOLISEO_HAS_LOCATE
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-    if (! ((align & (align - 1)) == 0)) {
-#ifndef KOLISEO_HAS_LOCATE
-        fprintf(stderr,
-                "[KLS] %s(): align [%td] was not a power of 2.\n",
-                __func__,
-                align);
-#else
-        fprintf(stderr,
-                "[KLS] " KLS_Loc_Fmt "%s(): align [%td] was not a power of 2.\n",
-                KLS_Loc_Arg(loc),
-                __func__,
-                align);
-#endif // KOLISEO_HAS_LOCATE
-        KLS_OPTIONAL_PANIC();
-        return NULL;
+        kls__check_repush_dbg(kls, old, size, align, old_count, new_count, loc);
+#endif
+    if (err == KLS_REPUSH_SHRINK) {
+        if (error) *error = err;
+        return old;
     }
     if (kls->has_temp && kls->conf.block_while_has_temp) {
         fprintf(stderr, "%s(): kls has an active temp\n", __func__);
-        KLS_OPTIONAL_PANIC();
-        return NULL;
+        err = KLS_PUSH_WITH_TEMP_ACTIVE;
     }
-    if (old_count >= new_count) return old;
-
-    ptrdiff_t growth = new_count - old_count;
-
-    if ((size_t)old_count > SIZE_MAX / (size_t)size) {
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-
-    if ((size_t)new_count > SIZE_MAX / (size_t)size) {
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-
-    size_t old_size = (size_t)old_count * (size_t)size;
-    size_t new_size = (size_t)new_count * (size_t)size;
-
     Koliseo* current = kls;
     while (current->next != NULL) {
         current = current->next;
     }
+    if (err != KLS_PUSH_OK) {
+        const ptrdiff_t available = current->size - current->offset;
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+        assert(current->offset >= 0);
+        assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+        uintptr_t addr = (uintptr_t)current->data
+                         + (uintptr_t)current->offset;
+
+        const ptrdiff_t padding =
+            (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+        /* Require the backing buffer to satisfy the alignment invariant. */
+        const ptrdiff_t padding = -current->offset & (align - 1);
+#endif
+        const ptrdiff_t count = (err == KLS_REPUSH_NEGATIVE_OLD_COUNT ? old_count : new_count);
+        if (current->conf.push_err_handler) {
+#ifndef KOLISEO_HAS_LOCATE
+            current->conf.push_err_handler(current, available, padding, size, align, count, err, __func__);
+#else
+            current->conf.push_err_handler(current, available, padding, size, align, count, err, __func__, loc);
+#endif
+        } else {
+#ifndef KOLISEO_HAS_LOCATE
+            KLS_Push_Err_default_handler__(current, available, padding, size, align, count, err, __func__);
+#else
+            KLS_Push_Err_default_handler_dbg__(current, available, padding, size, align, count, err, __func__, loc);
+#endif
+        }
+        KLS_PANIC();
+        if (error) *error = err;
+        return NULL;
+    }
+
+    ptrdiff_t growth = new_count - old_count;
+
+    size_t old_size = (size_t)old_count * (size_t)size;
+    size_t new_size = (size_t)new_count * (size_t)size;
 
     ptrdiff_t padding = 0;
     bool is_last_alloc = old == (current->data + current->prev_offset);
@@ -2105,7 +2331,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
             void* p = kls__handle_push_result_dbg(current, res, size, align, growth, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
             if (!p) {
-                KLS_OPTIONAL_PANIC();
+                KLS_PANIC();
                 return NULL;
             }
             size_t added_size = new_size - old_size;
@@ -2125,14 +2351,14 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
 
             // Restore saved prev_offset
             current->prev_offset = saved_prev_offset;
-            if (current->hooks.on_repush_last_handler != NULL) {
+            if (current->hooks.on_repush_last != NULL) {
 #ifndef KOLISEO_HAS_LOCATE
-                if (!current->hooks.on_repush_last_handler(current, padding, __func__, NULL)) {
+                if (!current->hooks.on_repush_last(current, padding, __func__, NULL)) {
 #else
-                if (!current->hooks.on_repush_last_handler(current, padding, __func__, NULL, loc)) {
+                if (!current->hooks.on_repush_last(current, padding, __func__, NULL, loc)) {
 #endif
                     if (!current->conf.ignore_hook_failures) {
-                        KLS_OPTIONAL_PANIC();
+                        KLS_PANIC();
                         return NULL;
                     }
                 }
@@ -2142,12 +2368,28 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
             if (current->conf.growable) {
                 new_ptr = kls_push_zero_ext(kls, size, align, new_count, error);
                 if (!new_ptr) {
-                    KLS_OPTIONAL_PANIC();
+                    KLS_PANIC();
                     return NULL;
                 }
                 memcpy(new_ptr, old, old_size);
             } else {
-                KLS_OPTIONAL_PANIC();
+                const ptrdiff_t available = current->size - current->offset;
+                KLS_Push_Error err = KLS_PUSH_OOM;
+                if (current->conf.push_err_handler) {
+#ifndef KOLISEO_HAS_LOCATE
+                    current->conf.push_err_handler(current, available, padding, size, align, new_count, err, __func__);
+#else
+                    current->conf.push_err_handler(current, available, padding, size, align, new_count, err, __func__, loc);
+#endif
+                } else {
+#ifndef KOLISEO_HAS_LOCATE
+                    KLS_Push_Err_default_handler__(current, available, padding, size, align, new_count, err, __func__);
+#else
+                    KLS_Push_Err_default_handler_dbg__(current, available, padding, size, align, new_count, err, __func__, loc);
+#endif
+                }
+                if (error) *error = err;
+                KLS_PANIC();
                 return NULL;
             }
         }
@@ -2160,7 +2402,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
             memcpy(new_ptr, old, old_size);
         }
         if (!new_ptr) {
-            KLS_OPTIONAL_PANIC();
+            KLS_PANIC();
         }
     }
     return new_ptr;
@@ -2186,130 +2428,62 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
                           ptrdiff_t old_count, ptrdiff_t new_count, KLS_Push_Error *error, Koliseo_Loc loc)
 #endif // KOLISEO_HAS_LOCATE
 {
-    if (!old) {
+    if (!t_kls || !t_kls->kls) {
+        if (error) *error = KLS_PUSH_NULL;
+        KLS_PANIC();
+        return NULL;
+    }
+    Koliseo* kls = t_kls->kls;
+    KLS_Push_Error err =
 #ifndef KOLISEO_HAS_LOCATE
-        fprintf(stderr,
-                "[KLS] %s(): old was NULL.\n",
-                __func__);
+        kls__check_repush(t_kls->kls, old, size, align, old_count, new_count);
 #else
-        fprintf(stderr,
-                "[KLS] " KLS_Loc_Fmt "%s(): old was NULL.\n",
-                KLS_Loc_Arg(loc),
-                __func__);
-#endif // KOLISEO_HAS_LOCATE
-        KLS_OPTIONAL_PANIC();
-        return NULL;
+        kls__check_repush_dbg(kls, old, size, align, old_count, new_count, loc);
+#endif
+    if (err == KLS_REPUSH_SHRINK) {
+        if (error) *error = err;
+        return old;
     }
-    if (!kls_contains_pointer(t_kls->kls, old)) {
-        fprintf(stderr,
-                "[KLS] %s(): pointer %p does not belong to this Koliseo.\n",
-                __func__,
-                old);
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-    if (old_count < 0) {
-#ifndef KOLISEO_HAS_LOCATE
-        fprintf(stderr,
-                "[KLS] %s(): old_count [%td] was < 0.\n",
-                __func__,
-                old_count);
-#else
-        fprintf(stderr,
-                "[KLS] " KLS_Loc_Fmt "%s(): old_count [%td] was < 0.\n",
-                KLS_Loc_Arg(loc),
-                __func__,
-                old_count);
-#endif // KOLISEO_HAS_LOCATE
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-    if (new_count < 0) {
-#ifndef KOLISEO_HAS_LOCATE
-        fprintf(stderr,
-                "[KLS] %s(): new_count [%td] was < 0.\n",
-                __func__,
-                new_count);
-#else
-        fprintf(stderr,
-                "[KLS] " KLS_Loc_Fmt "%s(): new_count [%td] was < 0.\n",
-                KLS_Loc_Arg(loc),
-                __func__,
-                new_count);
-#endif // KOLISEO_HAS_LOCATE
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-    if (size < 1) {
-#ifndef KOLISEO_HAS_LOCATE
-        fprintf(stderr,
-                "[KLS] %s(): size [%td] was < 1.\n",
-                __func__,
-                size);
-#else
-        fprintf(stderr,
-                "[KLS] " KLS_Loc_Fmt "%s(): size [%td] was < 1.\n",
-                KLS_Loc_Arg(loc),
-                __func__,
-                size);
-#endif // KOLISEO_HAS_LOCATE
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-    if (align < 1) {
-#ifndef KOLISEO_HAS_LOCATE
-        fprintf(stderr,
-                "[KLS] %s(): align [%td] was < 1.\n",
-                __func__,
-                align);
-#else
-        fprintf(stderr,
-                "[KLS] " KLS_Loc_Fmt "%s(): align [%td] was < 1.\n",
-                KLS_Loc_Arg(loc),
-                __func__,
-                align);
-#endif // KOLISEO_HAS_LOCATE
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-    if (! ((align & (align - 1)) == 0)) {
-#ifndef KOLISEO_HAS_LOCATE
-        fprintf(stderr,
-                "[KLS] %s(): align [%td] was not a power of 2.\n",
-                __func__,
-                align);
-#else
-        fprintf(stderr,
-                "[KLS] " KLS_Loc_Fmt "%s(): align [%td] was not a power of 2.\n",
-                KLS_Loc_Arg(loc),
-                __func__,
-                align);
-#endif // KOLISEO_HAS_LOCATE
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-
-    if (old_count >= new_count) return old;
-
-    ptrdiff_t growth = new_count - old_count;
-
-    if ((size_t)old_count > SIZE_MAX / (size_t)size) {
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-
-    if ((size_t)new_count > SIZE_MAX / (size_t)size) {
-        KLS_OPTIONAL_PANIC();
-        return NULL;
-    }
-
-    size_t old_size = (size_t)old_count * (size_t)size;
-    size_t new_size = (size_t)new_count * (size_t)size;
-
-    Koliseo* current = t_kls->kls;
+    Koliseo* current = kls;
     while (current->next != NULL) {
         current = current->next;
     }
+    if (err != KLS_PUSH_OK) {
+        const ptrdiff_t available = current->size - current->offset;
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+        assert(current->offset >= 0);
+        assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+        uintptr_t addr = (uintptr_t)current->data
+                         + (uintptr_t)current->offset;
+
+        const ptrdiff_t padding =
+            (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+        /* Require the backing buffer to satisfy the alignment invariant. */
+        const ptrdiff_t padding = -current->offset & (align - 1);
+#endif
+        const ptrdiff_t count = (err == KLS_REPUSH_NEGATIVE_OLD_COUNT ? old_count : new_count);
+        if (current->conf.push_err_handler) {
+#ifndef KOLISEO_HAS_LOCATE
+            current->conf.push_err_handler(current, available, padding, size, align, count, err, __func__);
+#else
+            current->conf.push_err_handler(current, available, padding, size, align, count, err, __func__, loc);
+#endif
+        } else {
+#ifndef KOLISEO_HAS_LOCATE
+            KLS_Push_Err_default_handler__(current, available, padding, size, align, count, err, __func__);
+#else
+            KLS_Push_Err_default_handler_dbg__(current, available, padding, size, align, count, err, __func__, loc);
+#endif
+        }
+        KLS_PANIC();
+        if (error) *error = err;
+        return NULL;
+    }
+    ptrdiff_t growth = new_count - old_count;
+
+    size_t old_size = (size_t)old_count * (size_t)size;
+    size_t new_size = (size_t)new_count * (size_t)size;
 
     ptrdiff_t padding = 0;
     bool is_last_alloc = old == (current->data + current->prev_offset);
@@ -2341,7 +2515,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
             void* p = kls__handle_push_result_dbg(current, res, size, align, growth, padding, __func__, loc);
 #endif // KOLISEO_HAS_LOCATE
             if (!p) {
-                KLS_OPTIONAL_PANIC();
+                KLS_PANIC();
                 return NULL;
             }
             size_t added_size = new_size - old_size;
@@ -2361,14 +2535,14 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
 
             // Restore saved prev_offset
             current->prev_offset = saved_prev_offset;
-            if (current->hooks.on_temp_repush_last_handler != NULL) {
+            if (current->hooks.on_temp_repush_last != NULL) {
 #ifndef KOLISEO_HAS_LOCATE
-                if (!current->hooks.on_temp_repush_last_handler(t_kls, padding, __func__, NULL)) {
+                if (!current->hooks.on_temp_repush_last(t_kls, padding, __func__, NULL)) {
 #else
-                if (!current->hooks.on_temp_repush_last_handler(t_kls, padding, __func__, NULL, loc)) {
+                if (!current->hooks.on_temp_repush_last(t_kls, padding, __func__, NULL, loc)) {
 #endif // KOLISEO_HAS_LOCATE
                     if (!current->conf.ignore_hook_failures) {
-                        KLS_OPTIONAL_PANIC();
+                        KLS_PANIC();
                         return NULL;
                     }
                 }
@@ -2378,12 +2552,28 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
             if (current->conf.growable) {
                 new_ptr = kls_temp_push_zero_ext(t_kls, size, align, new_count, error);
                 if (!new_ptr) {
-                    KLS_OPTIONAL_PANIC();
+                    KLS_PANIC();
                     return NULL;
                 }
                 memcpy(new_ptr, old, old_size);
             } else {
-                KLS_OPTIONAL_PANIC();
+                const ptrdiff_t available = current->size - current->offset;
+                KLS_Push_Error err = KLS_PUSH_OOM;
+                if (current->conf.push_err_handler) {
+#ifndef KOLISEO_HAS_LOCATE
+                    current->conf.push_err_handler(current, available, padding, size, align, new_count, err, __func__);
+#else
+                    current->conf.push_err_handler(current, available, padding, size, align, new_count, err, __func__, loc);
+#endif
+                } else {
+#ifndef KOLISEO_HAS_LOCATE
+                    KLS_Push_Err_default_handler__(current, available, padding, size, align, new_count, err, __func__);
+#else
+                    KLS_Push_Err_default_handler_dbg__(current, available, padding, size, align, new_count, err, __func__, loc);
+#endif
+                }
+                if (error) *error = err;
+                KLS_PANIC();
                 return NULL;
             }
         }
@@ -2396,7 +2586,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
             memcpy(new_ptr, old, old_size);
         }
         if (!new_ptr) {
-            KLS_OPTIONAL_PANIC();
+            KLS_PANIC();
         }
     }
     return new_ptr;
@@ -2422,6 +2612,7 @@ void print_kls_2file(FILE *fp, const Koliseo *kls)
         fprintf(fp, "\n[INFO] Stats: { " KLS_Stats_Fmt " }\n",
                 KLS_Stats_Arg(kls->stats));
         fprintf(fp, "\n[KLS] Size: { %td }\n", kls->size);
+        fprintf(fp, "\n[KLS] Base align: { %td }\n", kls->base_align);
         char human_size[200];
         char curr_size[200];
         kls_formatSize(kls->size, human_size, sizeof(human_size));
@@ -2541,8 +2732,8 @@ bool kls_clear(Koliseo *kls)
                 fprintf(stderr, "[ERROR] [%s()]: Failed free of chain link.\n", __func__);
             }
             kls->extension_data = NULL; // The chain shares this pointer and we need to restore the extension data
-            if (kls->hooks.on_new_handler) {
-                if (!kls->hooks.on_new_handler(kls)) {
+            if (kls->hooks.on_new) {
+                if (!kls->hooks.on_new(kls)) {
                     fprintf(stderr, "[ERROR]    [%s()]:  on_new handler failed.\n", __func__);
                     if (!kls->conf.ignore_hook_failures) return false;
                 }
@@ -2580,9 +2771,9 @@ bool kls_free(Koliseo *kls)
                 fprintf(stderr, "[ERROR] [%s()]: Failed kls_temp_end().\n", __func__);
             }
         }
-        if (current->hooks.on_free_handler != NULL) {
+        if (current->hooks.on_free != NULL) {
             // Call on_free() extension
-            current->hooks.on_free_handler(current);
+            current->hooks.on_free(current);
             for (Koliseo *k = current; k; k = k->next) {
                 // We NULL all subsequent extension_data pointers, since the chain shares it
                 // and it's freed in the first hook call
@@ -2689,9 +2880,9 @@ Koliseo_Temp *kls_temp_start_dbg(Koliseo *kls, Koliseo_Loc loc)
 
     current->has_temp = true;
     current->t_kls = tmp;
-    if (current->hooks.on_temp_start_handler != NULL) {
+    if (current->hooks.on_temp_start != NULL) {
         // Call on_temp_start extension
-        if (!current->hooks.on_temp_start_handler(tmp)) {
+        if (!current->hooks.on_temp_start(tmp)) {
             fprintf(stderr, "[ERROR]    [%s()]:  on_temp_start handler failed.\n", __func__);
             if (!current->conf.ignore_hook_failures) return NULL;
         }
@@ -2721,9 +2912,9 @@ bool kls_temp_end(Koliseo_Temp *tmp_kls)
         return false;
     }
 
-    if (kls_ref->hooks.on_temp_free_handler != NULL) {
+    if (kls_ref->hooks.on_temp_free != NULL) {
         // Call on_temp_free() extension
-        kls_ref->hooks.on_temp_free_handler(tmp_kls);
+        kls_ref->hooks.on_temp_free(tmp_kls);
     }
 
 #ifdef KLS_DEBUG_CORE
@@ -2771,18 +2962,34 @@ void *kls_pop(Koliseo *kls, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count)
         fprintf(stderr, "[ERROR] [%s()]: Passed Koliseo was NULL.\n", __func__);
         return NULL;
     }
-    ptrdiff_t padding = -kls->offset & (align - 1);
+    Koliseo* current = kls;
+    while (current->next) {
+        current = current->next;
+    }
+    assert(current->data);
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+    assert(current->offset >= 0);
+    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current->data
+                     + (uintptr_t)current->offset;
+
+    const ptrdiff_t padding =
+        (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+    /* Require the backing buffer to satisfy the alignment invariant. */
+    const ptrdiff_t padding = -current->offset & (align - 1);
+#endif
     if (count > PTRDIFF_MAX / size
-        || (kls->size + kls->offset) < (size * count)) {
+        || (current->size + current->offset) < (size * count)) {
         fprintf(stderr, "[KLS] Failed %s() call.\n", __func__);
         return NULL;
     }
-    char *p = kls->data + kls->offset - padding - size * count;
-    kls->prev_offset = kls->offset;
-    kls->offset -= padding + size * count;
+    char *p = current->data + current->offset - padding - size * count;
+    current->prev_offset = current->offset;
+    current->offset -= padding + size * count;
 #ifdef KLS_DEBUG_CORE
-    kls_log(kls, "KLS", "Popped (%td) for KLS. Curr offset: { %p }",
-            size, kls->data + kls->offset);
+    kls_log(current, "KLS", "Popped (%td) for KLS. Curr offset: { %p }",
+            size, current->data + current->offset);
 #endif
     if (kls->conf.collect_stats) {
         kls->stats.tot_pops += 1;
@@ -2812,17 +3019,33 @@ void *kls_temp_pop(Koliseo_Temp *t_kls, ptrdiff_t size, ptrdiff_t align,
                 __func__);
         return NULL;
     }
-    ptrdiff_t padding = -kls->offset & (align - 1);
+    Koliseo* current = kls;
+    while (current->next) {
+        current = current->next;
+    }
+    assert(current->data);
+#if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
+    assert(current->offset >= 0);
+    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current->data
+                     + (uintptr_t)current->offset;
+
+    const ptrdiff_t padding =
+        (ptrdiff_t)(-addr & (uintptr_t)(align - 1));
+#else
+    /* Require the backing buffer to satisfy the alignment invariant. */
+    const ptrdiff_t padding = -current->offset & (align - 1);
+#endif
     if (count > PTRDIFF_MAX / size
-        || (kls->size + kls->offset) < (size * count)) {
+        || (current->size + current->offset) < (size * count)) {
         fprintf(stderr, "[KLS] Failed %s() call.\n", __func__);
         return NULL;
     }
-    char *p = kls->data + kls->offset - padding - size * count;
-    kls->prev_offset = kls->offset;
-    kls->offset -= padding + size * count;
+    char *p = current->data + current->offset - padding - size * count;
+    current->prev_offset = current->offset;
+    current->offset -= padding + size * count;
 #ifdef KLS_DEBUG_CORE
-    kls_log(kls, "KLS", "Popped (%td) for Temp_KLS. Curr offset: { %p }.", size, kls->data + kls->offset);
+    kls_log(current, "KLS", "Popped (%td) for Temp_KLS. Curr offset: { %p }.", size, kls->data + kls->offset);
 #endif
     if (kls->conf.collect_stats) {
         kls->stats.tot_temp_pops += 1;

@@ -33,6 +33,7 @@ int main(void) {
     Koliseo* kls = NULL;
 
     kls = kls_new(KLS_DEFAULT_SIZE);
+    if (!kls) return 1;
 
     IntList il = IntList_nullList();
 
@@ -41,8 +42,20 @@ int main(void) {
     int three = 3;
 
     il = IntList_cons_kls(kls, &one, il);
+    if (!il) {
+        kls_free(kls);
+        return 1;
+    }
     il = IntList_cons_kls(kls, &two, il);
+    if (!il) {
+        kls_free(kls);
+        return 1;
+    }
     il = IntList_cons_kls(kls, &three, il);
+    if (!il) {
+        kls_free(kls);
+        return 1;
+    }
 
     IntList* il_p = &il;
 
