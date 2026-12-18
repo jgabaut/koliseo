@@ -33,12 +33,20 @@ AM_LDFLAGS = -O2
 # Compiler flags
 AM_CFLAGS = $(KOLISEO_CFLAGS) -O2 -Werror -Wpedantic -Wall --std=c11
 
+UNIFDEF_FLAGS =
+
 if LOCATE_BUILD
 AM_CFLAGS += -DKOLISEO_HAS_LOCATE
+UNIFDEF_FLAGS += -DKOLISEO_HAS_LOCATE
+else
+UNIFDEF_FLAGS += -UKOLISEO_HAS_LOCATE
 endif
 
 if PUSH_ERRBUF_BUILD
 AM_CFLAGS += -DKOLISEO_HAS_DEFAULT_PUSH_ERRBUF
+UNIFDEF_FLAGS += -DKOLISEO_HAS_DEFAULT_PUSH_ERRBUF
+else
+UNIFDEF_FLAGS += -UKOLISEO_HAS_DEFAULT_PUSH_ERRBUF
 endif
 
 if PARANOID_BUILD
@@ -49,18 +57,26 @@ if DEBUG_BUILD
 AM_LDFLAGS += -ggdb -O0
 AM_CFLAGS += -DKLS_DEBUG_CORE -DKLS_SETCONF_DEBUG -DKOLISEO_HAS_REGION
 demo_SOURCES += src/kls_region.c
+UNIFDEF_FLAGS += -DKLS_DEBUG_CORE -DKLS_SETCONF_DEBUG
 else
 # Linker flag to strip symbols
 AM_LDFLAGS += -s
 demo_SOURCES += src/koliseo.c
+UNIFDEF_FLAGS += -UKLS_DEBUG_CORE -UKLS_SETCONF_DEBUG
 endif
 
 if ADDR_ALIGN_BUILD
 AM_CFLAGS += -DKLS_USE_ADDR_ALIGN
+UNIFDEF_FLAGS += -DKLS_USE_ADDR_ALIGN
+else
+UNIFDEF_FLAGS += -UKLS_USE_ADDR_ALIGN
 endif
 
 if EXPER_BUILD
 AM_CFLAGS += -DKOLISEO_HAS_EXPER
+UNIFDEF_FLAGS += -DKOLISEO_HAS_EXPER
+else
+UNIFDEF_FLAGS += -UKOLISEO_HAS_EXPER
 endif
 
 ./anvil:
@@ -88,6 +104,12 @@ libkoliseo.a: libkoliseo.o
 # Build rule for object files
 %.o: %.c
 	$(CCOMP) -c $(CFLAGS) $(AM_CFLAGS) $< -o $@
+
+koliseo_slim.c: src/koliseo.c src/koliseo.h
+	@echo -en "Generating slim files for this configuration:"
+	unifdef $(UNIFDEF_FLAGS) src/koliseo.c > src/koliseo_slim.c
+	unifdef $(UNIFDEF_FLAGS) src/koliseo.h > src/koliseo_slim.h
+	@echo -e "\n\033[1;33mDone.\e[0m"
 
 install: $(SHARED_LIB)
 	@echo -en "Installing koliseo lib $(VERSION):  "
@@ -385,7 +407,7 @@ uninstall_syntax:
 	@echo -e "\033[1;33mDone.\e[0m"
 
 # Default target (builds everything)
-all: $(TARGET) $(SHARED_LIB) libkoliseo.a
+all: $(TARGET) $(SHARED_LIB) libkoliseo.a koliseo_slim.c
 
 # Target to clean and rebuild
 rebuild: clean all
