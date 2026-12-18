@@ -105,12 +105,6 @@ libkoliseo.a: libkoliseo.o
 %.o: %.c
 	$(CCOMP) -c $(CFLAGS) $(AM_CFLAGS) $< -o $@
 
-koliseo_slim.c: src/koliseo.c src/koliseo.h
-	@echo -en "Generating slim files for this configuration:"
-	unifdef $(UNIFDEF_FLAGS) src/koliseo.c > src/koliseo_slim.c
-	unifdef $(UNIFDEF_FLAGS) src/koliseo.h > src/koliseo_slim.h
-	@echo -e "\n\033[1;33mDone.\e[0m"
-
 install: $(SHARED_LIB)
 	@echo -en "Installing koliseo lib $(VERSION):  "
 	./scripts/installer-sh "-i" $(VERSION) $(TARGET_INSTALL_DIR) $(libdir) $(includedir) $(SOURCE_INSTALL_DIR) $(INSTALLER_LOG_FILE)
@@ -367,6 +361,18 @@ hashmap_example:
 
 examples: basic_example region_example list_example dllist_example darray_example ringbuf_example hashmap_example
 
+REQUIRED_C_STANDARD = c11
+
+slim: src/koliseo.c src/koliseo.h src/kls_region.c src/kls_region.h
+	@version=`$(SHELL) -- ./scripts/detect_stdc_version.sh --standard $(REQUIRED_C_STANDARD)` || exit 1; \
+	mkdir -p ./src/slim; \
+	echo "Generating slim files (C standard $$version)"; \
+	unifdef $(UNIFDEF_FLAGS) -D__STDC_VERSION__=$$version -U__cplusplus -U__GNUC__ -U__clang__ -U_MSC_VER src/koliseo.c > src/slim/koliseo.c; \
+	unifdef $(UNIFDEF_FLAGS) -D__STDC_VERSION__=$$version -U__cplusplus -U__GNUC__ -U__clang__ -U_MSC_VER src/koliseo.h > src/slim/koliseo.h; \
+	unifdef $(UNIFDEF_FLAGS) -D__STDC_VERSION__=$$version -U__cplusplus -U__GNUC__ -U__clang__ -U_MSC_VER src/kls_region.h > src/slim/kls_region.h; \
+	unifdef $(UNIFDEF_FLAGS) -D__STDC_VERSION__=$$version -U__cplusplus -U__GNUC__ -U__clang__ -U_MSC_VER src/kls_region.c > src/slim/kls_region.c;
+	@echo -e "\n\033[1;33mDone.\e[0m"
+
 pack: rebuild
 	@echo -e "Packing koliseo:  make pack for $(VERSION)"
 	@echo -e "\033[1;32m[TREE] Prepping tree, pack for $(VERSION):\e[0m"
@@ -407,7 +413,7 @@ uninstall_syntax:
 	@echo -e "\033[1;33mDone.\e[0m"
 
 # Default target (builds everything)
-all: $(TARGET) $(SHARED_LIB) libkoliseo.a koliseo_slim.c
+all: $(TARGET) $(SHARED_LIB) libkoliseo.a
 
 # Target to clean and rebuild
 rebuild: clean all
