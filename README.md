@@ -45,6 +45,7 @@
 
   If you compile it without defining any special macros, you will get the basic functionality.
   It uses some `C11` features (`_Alignof`, `max_align_t`) with common fallbacks, it should build on most `C99/C++11` compilers.
+  If you have `unifdef`, you can run `make slim` to generate `src/slim`, with compiler-specific and feature flags `ifdef`s removed.
 
 ## Basic example <a name = "basic_example"></a>
 
