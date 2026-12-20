@@ -1,4 +1,6 @@
-#include "koliseo.h"
+// jgabaut @ github.com/jgabaut
+// SPDX-License-Identifier: GPL-3.0-only
+#include "../../src/koliseo.h"
 
 int main(void)
 {
