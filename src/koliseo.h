@@ -362,9 +362,8 @@ extern KLS_Stats KLS_STATS_DEFAULT;
  * @see KLS_POP()
  */
 typedef struct Koliseo {
-    char *data;	    /**< Points to data field.*/
     ptrdiff_t base_align;   /**< Alignment of backing buffer. Determines max supported alignment.*/
-    ptrdiff_t size;	/**< Size of data field.*/
+    ptrdiff_t size;	/**< Size of buffer.*/
     ptrdiff_t offset;	  /**< Current position of memory pointer.*/
     ptrdiff_t prev_offset;     /**< Previous position of memory pointer.*/
     bool has_temp;     /**< When set, a Koliseo_Temp is currently active on this Koliseo.*/

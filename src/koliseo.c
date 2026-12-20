@@ -763,7 +763,7 @@ ptrdiff_t kls__deduce_align(const char* buf)
  * Additional arguments are for extensions.
  * Sets the KLS_Conf field to KLS_DEFAULT_CONF.
  * Sets the fields with appropriate values if memory allocation was successful, goes to exit() otherwise.
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @return A pointer to the initialised Koliseo struct.
  * @see Koliseo
@@ -879,9 +879,8 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
         char h_size[200];
         kls_formatSize(size, h_size, sizeof(h_size));
         Koliseo *kls = (Koliseo*)p;
-        kls->data = (char*)p;
         if (alloc_strat.align == 0) {
-            kls->base_align = kls__deduce_align(kls->data);
+            kls->base_align = kls__deduce_align((const char*)kls);
         } else {
             const ptrdiff_t align = alloc_strat.align;
             if (! ((align & (align - 1)) == 0)) {
@@ -920,7 +919,7 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
         kls->stats = KLS_STATS_DEFAULT;
         kls->conf.log_fp = stderr;
 
-        KLS_ASAN_POISON(kls->data + kls->offset, kls->size - kls->offset);
+        KLS_ASAN_POISON((char*)kls + kls->offset, kls->size - kls->offset);
 
         kls->hooks = ext_handlers;
         if (user) {
@@ -966,7 +965,7 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
  * Takes a ptrdiff_t size and an allocation strategy.
  * Sets the KLS_Conf field to KLS_DEFAULT_CONF.
  * Sets the fields with appropriate values if memory allocation was successful, goes to exit() otherwise.
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @return A pointer to the initialised Koliseo struct.
  * @see Koliseo
@@ -994,7 +993,7 @@ Koliseo *kls_new_alloc_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, Koliseo_
  * Allocates the backing memory for a Koliseo.
  * Sets the KLS_Conf field to KLS_DEFAULT_CONF.
  * Sets the fields with appropriate values if memory allocation was successful, goes to exit() otherwise.
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @return A pointer to the initialised Koliseo struct.
  * @see Koliseo
  * @see Koliseo_Temp
@@ -1011,7 +1010,7 @@ Koliseo *kls_new(ptrdiff_t size)
  * Additional arguments are for extensions.
  * Calls kls_new_alloc() to initialise the Koliseo, then calls kls_set_conf() to update the config.
  * Returns the new Koliseo.
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param conf The KLS_Conf for the new Koliseo.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
@@ -1039,7 +1038,7 @@ Koliseo *kls_new_conf_alloc_ext(ptrdiff_t size, KLS_Conf conf, KLS_Alloc_Strat a
  * Additional arguments are for extensions.
  * Calls kls_new_alloc() to initialise the Koliseo, then calls kls_set_conf() to update the config.
  * Returns the new Koliseo.
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param conf The KLS_Conf for the new Koliseo.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
@@ -1058,7 +1057,7 @@ Koliseo *kls_new_conf_alloc(ptrdiff_t size, KLS_Conf conf, KLS_Alloc_Strat alloc
  * Takes a ptrdiff_t size and a KLS_Conf to configure the new Koliseo.
  * Additional arguments are for extensions.
  * Returns the new Koliseo.
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param conf The KLS_Conf for the new Koliseo.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
@@ -1074,7 +1073,7 @@ Koliseo *kls_new_conf_ext(ptrdiff_t size, KLS_Conf conf, KLS_Hooks ext_handlers,
 /**
  * Takes a ptrdiff_t size and a KLS_Conf to configure the new Koliseo.
  * Returns the new Koliseo.
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param conf The KLS_Conf for the new Koliseo.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
@@ -1092,7 +1091,7 @@ Koliseo *kls_new_conf(ptrdiff_t size, KLS_Conf conf)
  * Additional arguments are for extensions.
  * Returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a traced Koliseo, logging to the passed filepath.
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param output_path The filepath for log output.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @param push_err_handler The error handler for errors in push calls.
@@ -1126,7 +1125,7 @@ Koliseo *kls_new_traced_alloc_handled_ext(ptrdiff_t size, const char *output_pat
  * Takes a ptrdiff_t size, a filepath for the trace output file, an allocation strategy.
  * Returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a traced Koliseo, logging to the passed filepath.
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param output_path The filepath for log output.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @param push_err_handler The error handler for errors in push calls.
@@ -1145,7 +1144,7 @@ Koliseo *kls_new_traced_alloc_handled(ptrdiff_t size, const char *output_path, K
  * Additional arguments are for extensions.
  * Returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a traced Koliseo, logging to the passed filepath.
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param output_path The filepath for log output.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
@@ -1161,7 +1160,7 @@ Koliseo *kls_new_traced_ext(ptrdiff_t size, const char *output_path, KLS_Hooks e
  * Takes a ptrdiff_t size, a filepath for the trace output file, an allocation strategy.
  * Returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a traced Koliseo, logging to the passed filepath.
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param output_path The filepath for log output.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
@@ -1178,7 +1177,7 @@ Koliseo *kls_new_traced_alloc(ptrdiff_t size, const char *output_path, KLS_Alloc
  * Takes a ptrdiff_t size and a filepath for the trace output file.
  * Returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a traced Koliseo, logging to the passed filepath.
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param output_path The filepath for log output.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
@@ -1194,7 +1193,7 @@ Koliseo *kls_new_traced(ptrdiff_t size, const char *output_path)
  * Takes a ptrdiff_t size and a filepath for the trace output file.
  * Returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a traced Koliseo, logging to the passed filepath.
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param output_path The filepath for log output.
  * @param push_err_handler The error handler for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
@@ -1211,7 +1210,7 @@ Koliseo *kls_new_traced_handled(ptrdiff_t size, const char *output_path, KLS_Pus
  * Takes a ptrdiff_t size, an allocation strategy, and returns a pointer to the prepared Koliseo.
  * Additional arguments are for extensions.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a debug Koliseo (printing to stderr).
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @param push_err_handler The error handler for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
@@ -1243,7 +1242,7 @@ Koliseo *kls_new_dbg_alloc_handled_ext(ptrdiff_t size, KLS_Alloc_Strat alloc_str
 /**
  * Takes a ptrdiff_t size, an allocation strategy, and returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a debug Koliseo (printing to stderr).
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @param push_err_handler The error handler for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
@@ -1260,7 +1259,7 @@ Koliseo *kls_new_dbg_alloc_handled(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, 
  * Takes a ptrdiff_t size.
  * Additional arguments are for extensions.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a debug Koliseo (printing to stderr).
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
@@ -1274,7 +1273,7 @@ Koliseo *kls_new_dbg_ext(ptrdiff_t size, KLS_Hooks ext_handlers, void* user)
 /**
  * Takes a ptrdiff_t size, an allocation strategy, and returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a debug Koliseo (printing to stderr).
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param alloc_strat The allocation strategy to use to init the Koliseo.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
@@ -1289,7 +1288,7 @@ Koliseo *kls_new_dbg_alloc(ptrdiff_t size, KLS_Alloc_Strat alloc_strat)
 /**
  * Takes a ptrdiff_t size and returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a debug Koliseo (printing to stderr).
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
  * @see KLS_Conf
@@ -1303,7 +1302,7 @@ Koliseo *kls_new_dbg(ptrdiff_t size)
 /**
  * Takes a ptrdiff_t size and returns a pointer to the prepared Koliseo.
  * Calls kls_new_conf_alloc() to initialise the Koliseo with the proper config for a debug Koliseo (printing to stderr).
- * @param size The size for Koliseo data field.
+ * @param size The size for Koliseo buffer.
  * @param push_err_handler The error handler for errors in push calls.
  * @return A pointer to the initialised Koliseo struct, with wanted config.
  * @see Koliseo
@@ -1442,7 +1441,7 @@ bool kls_set_conf(Koliseo *kls, KLS_Conf conf)
 static bool kls__try_grow(Koliseo* kls, ptrdiff_t needed);
 
 /**
- * Takes a Koliseo pointer, and ptrdiff_t values for size, align and count. Tries pushing the specified amount of memory to the Koliseo data field, or goes to exit() if the operation fails.
+ * Takes a Koliseo pointer, and ptrdiff_t values for size, align and count. Tries pushing the specified amount of memory to the Koliseo buffer, or goes to exit() if the operation fails.
  * It sets the passed padding pointer to the amount of padding used in the advancement.
  * Notably, it does NOT zero the memory region.
  * @param kls The Koliseo at hand.
@@ -1495,8 +1494,8 @@ KLS_Push_Result kls__advance_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t align, 
     }
 #if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
     assert(current->offset >= 0);
-    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
-    uintptr_t addr = (uintptr_t)current->data
+    assert((uintptr_t)current < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current
                      + (uintptr_t)current->offset;
 
     const ptrdiff_t pad =
@@ -1506,7 +1505,7 @@ KLS_Push_Result kls__advance_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t align, 
     const ptrdiff_t pad = -current->offset & (align - 1);
 #endif
     *padding = pad;
-    char *p = current->data + current->offset + pad;
+    char *p = (char*) current + current->offset + pad;
     current->prev_offset = current->offset;
     current->offset += pad + size * count;
 
@@ -1517,7 +1516,7 @@ KLS_Push_Result kls__advance_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t align, 
     //sprintf(msg,"Pushed zeroes, size (%li) for KLS.",size);
     //kls_log("KLS",msg);
 #ifdef KLS_DEBUG_CORE
-    kls_log(current, "KLS", "Pushed zeroes on KLS, size (%s). Curr offset: { %p }.", h_size, current->data + current->offset);
+    kls_log(current, "KLS", "Pushed zeroes on KLS, size (%s). Curr offset: { %p }.", h_size, (char*)current + current->offset);
 #endif
     if (current->conf.collect_stats) {
         current->stats.tot_pushes += 1;
@@ -1573,8 +1572,8 @@ KLS_Push_Error kls__check_available_nogrow_dbg(Koliseo* kls, ptrdiff_t size, ptr
     const ptrdiff_t available = current->size - current->offset;
 #if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
     assert(current->offset >= 0);
-    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
-    uintptr_t addr = (uintptr_t)current->data
+    assert((uintptr_t)current < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current
                      + (uintptr_t)current->offset;
 
     const ptrdiff_t padding =
@@ -1628,12 +1627,12 @@ KLS_Push_Error kls__check_available_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t 
     while (current->next != NULL) {
         current = current->next;
     }
-    assert(current->data);
+    assert(current);
 
 #if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
     assert(current->offset >= 0);
-    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
-    uintptr_t addr = (uintptr_t)current->data
+    assert((uintptr_t)current < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current
                      + (uintptr_t)current->offset;
 
     const ptrdiff_t padding =
@@ -1671,7 +1670,7 @@ KLS_Push_Error kls__check_available_dbg(Koliseo* kls, ptrdiff_t size, ptrdiff_t 
 }
 
 /**
- * Takes a Koliseo_Temp, and ptrdiff_t values for size, align and count. Tries pushing the specified amount of memory to the referred Koliseo data field, or goes to exit() if the operation fails.
+ * Takes a Koliseo_Temp, and ptrdiff_t values for size, align and count. Tries pushing the specified amount of memory to the referred Koliseo buffer, or goes to exit() if the operation fails.
  * It sets the passed padding pointer to the amount of padding used in the advancement.
  * Notably, it does NOT zero the memory region.
  * @param t_kls The Koliseo_Temp at hand.
@@ -1727,8 +1726,8 @@ KLS_Push_Result kls__temp_advance_dbg(Koliseo_Temp* kls_t, ptrdiff_t size, ptrdi
     }
 #if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
     assert(current->offset >= 0);
-    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
-    uintptr_t addr = (uintptr_t)current->data
+    assert((uintptr_t)current < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current
                      + (uintptr_t)current->offset;
 
     const ptrdiff_t pad =
@@ -1737,7 +1736,7 @@ KLS_Push_Result kls__temp_advance_dbg(Koliseo_Temp* kls_t, ptrdiff_t size, ptrdi
     /* Require the backing buffer to satisfy the alignment invariant. */
     const ptrdiff_t pad = -current->offset & (align - 1);
 #endif
-    char *p = current->data + current->offset + pad;
+    char *p = (char*)current + current->offset + pad;
     *padding = pad;
     current->prev_offset = current->offset;
     current->offset += pad + size * count;
@@ -1749,7 +1748,7 @@ KLS_Push_Result kls__temp_advance_dbg(Koliseo_Temp* kls_t, ptrdiff_t size, ptrdi
     //sprintf(msg,"Pushed zeroes, size (%li) for KLS.",size);
     //kls_log("KLS",msg);
 #ifdef KLS_DEBUG_CORE
-    kls_log(current, "KLS", "Pushed zeroes on Temp_KLS, size (%s). Curr offset: { %p }.", h_size, current->data + current->offset);
+    kls_log(current, "KLS", "Pushed zeroes on Temp_KLS, size (%s). Curr offset: { %p }.", h_size, (char*)current + current->offset);
 #endif
     if (current->conf.collect_stats) {
         current->stats.tot_temp_pushes += 1;
@@ -1779,7 +1778,7 @@ bool kls__try_grow(Koliseo* kls, ptrdiff_t needed)
 }
 
 /**
- * Takes a Koliseo pointer, and ptrdiff_t values for size, align and count. Tries pushing the specified amount of memory to the Koliseo data field, or goes to exit() if the operation fails.
+ * Takes a Koliseo pointer, and ptrdiff_t values for size, align and count. Tries pushing the specified amount of memory to the Koliseo buffer, or goes to exit() if the operation fails.
  * Notably, it does NOT zero the memory region.
  * @param kls The Koliseo at hand.
  * @param size The size for data to push.
@@ -1801,7 +1800,7 @@ void *kls_push(Koliseo *kls, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count)
 }
 
 /**
- * Takes a Koliseo pointer, and ptrdiff_t values for size, align and count. Tries pushing the specified amount of memory to the Koliseo data field, or goes to exit() if the operation fails.
+ * Takes a Koliseo pointer, and ptrdiff_t values for size, align and count. Tries pushing the specified amount of memory to the Koliseo buffer, or goes to exit() if the operation fails.
  * Notably, it zeroes the memory region.
  * @param kls The Koliseo at hand.
  * @param size The size for data to push.
@@ -1839,7 +1838,7 @@ void *kls_push_zero_dbg(Koliseo *kls, ptrdiff_t size, ptrdiff_t align,
 }
 
 /**
- * Takes a Koliseo pointer, and ptrdiff_t values for size, align and count. Tries pushing the specified amount of memory to the Koliseo data field, or goes to exit() if the operation fails.
+ * Takes a Koliseo pointer, and ptrdiff_t values for size, align and count. Tries pushing the specified amount of memory to the Koliseo buffer, or goes to exit() if the operation fails.
  * Notably, it zeroes the memory region.
  * @param kls The Koliseo at hand.
  * @param size The size for data to push.
@@ -1963,7 +1962,7 @@ char* kls_sprintf_dbg(Koliseo* kls, Koliseo_Loc loc, const char* fmt, ...)
 }
 
 /**
- * Takes a Koliseo_Temp, and ptrdiff_t values for size, align and count. Tries pushing the specified amount of memory to the referred Koliseo data field, or goes to exit() if the operation fails.
+ * Takes a Koliseo_Temp, and ptrdiff_t values for size, align and count. Tries pushing the specified amount of memory to the referred Koliseo buffer, or goes to exit() if the operation fails.
  * Notably, it zeroes the memory region.
  * Will be removed in 0.6, leaving kls_temp_push_zero_ext() as its replacement.
  * @param t_kls The Koliseo_Temp at hand.
@@ -2081,8 +2080,8 @@ bool kls_contains_pointer(const Koliseo *kls, const char *ptr)
     const char *p = ptr;
 
     for (const Koliseo *cur = kls; cur; cur = cur->next) {
-        if (p >= cur->data &&
-            p < cur->data + cur->offset) {
+        if (p >= (char*)cur &&
+            p < (char*)cur + cur->offset) {
             return true;
         }
     }
@@ -2219,7 +2218,7 @@ KLS_Push_Error kls__check_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, pt
 }
 
 /**
- * Takes a Koliseo pointer, and a void pointer to the old allocation, ptrdiff_t values for size, align and old and new count. Tries repushing the specified amount of memory to the Koliseo data field.
+ * Takes a Koliseo pointer, and a void pointer to the old allocation, ptrdiff_t values for size, align and old and new count. Tries repushing the specified amount of memory to the Koliseo buffer.
  * Notably, it zeroes the memory region.
  * @param kls The Koliseo at hand.
  * @param old The old allocation.
@@ -2265,8 +2264,8 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
         const ptrdiff_t available = current->size - current->offset;
 #if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
         assert(current->offset >= 0);
-        assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
-        uintptr_t addr = (uintptr_t)current->data
+        assert((uintptr_t)current < UINTPTR_MAX - current->offset);
+        uintptr_t addr = (uintptr_t)current
                          + (uintptr_t)current->offset;
 
         const ptrdiff_t padding =
@@ -2300,7 +2299,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
     size_t new_size = (size_t)new_count * (size_t)size;
 
     ptrdiff_t padding = 0;
-    bool is_last_alloc = old == (current->data + current->prev_offset);
+    bool is_last_alloc = old == ((char*)current + current->prev_offset);
 
     void* new_ptr = NULL;
     if (is_last_alloc) {
@@ -2346,7 +2345,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
 
 #ifdef KLS_DEBUG_CORE
             const ptrdiff_t new_byte_slice_len = new_current->offset - new_current->prev_offset + padding;
-            kls_log(new_current, "KLS", "Extended last allocation on KLS, new_byte_slice_len (%td), padding (%td). Curr offset: { %p } Old: { %p }, New: { %p }.", new_byte_slice_len, padding, new_current->data + new_current->offset, old, new_ptr);
+            kls_log(new_current, "KLS", "Extended last allocation on KLS, new_byte_slice_len (%td), padding (%td). Curr offset: { %p } Old: { %p }, New: { %p }.", new_byte_slice_len, padding, (char*)new_current + new_current->offset, old, new_ptr);
 #endif
 
             // Restore saved prev_offset
@@ -2409,7 +2408,7 @@ void *kls_repush_dbg(Koliseo *kls, void* old, ptrdiff_t size, ptrdiff_t align,
 }
 
 /**
- * Takes a Koliseo_Temp pointer, and a void pointer to the old allocation, ptrdiff_t values for size, align and old and new count. Tries repushing the specified amount of memory to the Koliseo_Temp data field.
+ * Takes a Koliseo_Temp pointer, and a void pointer to the old allocation, ptrdiff_t values for size, align and old and new count. Tries repushing the specified amount of memory to the Koliseo_Temp buffer.
  * Notably, it zeroes the memory region.
  * @param t_kls The Koliseo_Temp at hand.
  * @param old The old allocation.
@@ -2452,8 +2451,8 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
         const ptrdiff_t available = current->size - current->offset;
 #if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
         assert(current->offset >= 0);
-        assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
-        uintptr_t addr = (uintptr_t)current->data
+        assert((uintptr_t)current < UINTPTR_MAX - current->offset);
+        uintptr_t addr = (uintptr_t)current
                          + (uintptr_t)current->offset;
 
         const ptrdiff_t padding =
@@ -2486,7 +2485,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
     size_t new_size = (size_t)new_count * (size_t)size;
 
     ptrdiff_t padding = 0;
-    bool is_last_alloc = old == (current->data + current->prev_offset);
+    bool is_last_alloc = old == ((char*)current + current->prev_offset);
 
     void* new_ptr = NULL;
     if (is_last_alloc) {
@@ -2530,7 +2529,7 @@ void *kls_temp_repush_dbg(Koliseo_Temp *t_kls, void* old, ptrdiff_t size, ptrdif
 
 #ifdef KLS_DEBUG_CORE
             const ptrdiff_t new_byte_slice_len = new_current->offset - new_current->prev_offset + padding;
-            kls_log(new_current, "KLS", "Extended last allocation on Temp_KLS, new_byte_slice_len (%td), padding (%td). Curr offset: { %p } Old: { %p }, New: { %p }.", new_byte_slice_len, padding, new_current->data + new_current->offset, old, new_ptr);
+            kls_log(new_current, "KLS", "Extended last allocation on Temp_KLS, new_byte_slice_len (%td), padding (%td). Curr offset: { %p } Old: { %p }, New: { %p }.", new_byte_slice_len, padding, (char*)new_current + new_current->offset, old, new_ptr);
 #endif
 
             // Restore saved prev_offset
@@ -2740,7 +2739,7 @@ bool kls_clear(Koliseo *kls)
             }
         }
     }
-    KLS_ASAN_POISON(kls->data + kls->offset, kls->size - kls->offset);
+    KLS_ASAN_POISON((char*)kls + kls->offset, kls->size - kls->offset);
 #ifdef KLS_DEBUG_CORE
     kls_log(kls, "KLS", "API Level { %i } -> Cleared offsets for KLS.",
             int_koliseo_version());
@@ -2938,7 +2937,7 @@ bool kls_temp_end(Koliseo_Temp *tmp_kls)
         }
     }
 
-    KLS_ASAN_POISON(kls_ref->data + new_offset, old_offset - new_offset);
+    KLS_ASAN_POISON((char*)kls_ref + new_offset, old_offset - new_offset);
     tmp_kls = NULL; // statement with no effect TODO: Clear tmp_kls from caller
     if (kls_ref->conf.collect_stats) {
         kls_ref->stats.tot_temp_pushes = 0;
@@ -2949,7 +2948,7 @@ bool kls_temp_end(Koliseo_Temp *tmp_kls)
 
 #ifdef KOLISEO_HAS_EXPER
 /**
- * Takes a Koliseo pointer, and ptrdiff_t values for size, align and count. Tries popping the specified amount of memory from the Koliseo data field, marking it as free (as far as Koliseo is concerned), or goes to exit() if the operation fails.
+ * Takes a Koliseo pointer, and ptrdiff_t values for size, align and count. Tries popping the specified amount of memory from the Koliseo buffer, marking it as free (as far as Koliseo is concerned), or goes to exit() if the operation fails.
  * @param kls The Koliseo at hand.
  * @param size The size for data to pop.
  * @param align The alignment for data to pop.
@@ -2966,11 +2965,11 @@ void *kls_pop(Koliseo *kls, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count)
     while (current->next) {
         current = current->next;
     }
-    assert(current->data);
+    assert(current);
 #if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
     assert(current->offset >= 0);
-    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
-    uintptr_t addr = (uintptr_t)current->data
+    assert((uintptr_t)current < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current
                      + (uintptr_t)current->offset;
 
     const ptrdiff_t padding =
@@ -2984,12 +2983,12 @@ void *kls_pop(Koliseo *kls, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count)
         fprintf(stderr, "[KLS] Failed %s() call.\n", __func__);
         return NULL;
     }
-    char *p = current->data + current->offset - padding - size * count;
+    char *p = (char*)current + current->offset - padding - size * count;
     current->prev_offset = current->offset;
     current->offset -= padding + size * count;
 #ifdef KLS_DEBUG_CORE
     kls_log(current, "KLS", "Popped (%td) for KLS. Curr offset: { %p }",
-            size, current->data + current->offset);
+            size, (char*)current + current->offset);
 #endif
     if (kls->conf.collect_stats) {
         kls->stats.tot_pops += 1;
@@ -2998,7 +2997,7 @@ void *kls_pop(Koliseo *kls, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count)
 }
 
 /**
- * Takes a Koliseo_Temp, and ptrdiff_t values for size, align and count. Tries popping the specified amount of memory from the Koliseo data field, marking it as free (as far as Koliseo is concerned), or goes to exit() if the operation fails.
+ * Takes a Koliseo_Temp, and ptrdiff_t values for size, align and count. Tries popping the specified amount of memory from the Koliseo buffer, marking it as free (as far as Koliseo is concerned), or goes to exit() if the operation fails.
  * @param t_kls The Koliseo_Temp at hand.
  * @param size The size for data to pop.
  * @param align The alignment for data to pop.
@@ -3023,11 +3022,11 @@ void *kls_temp_pop(Koliseo_Temp *t_kls, ptrdiff_t size, ptrdiff_t align,
     while (current->next) {
         current = current->next;
     }
-    assert(current->data);
+    assert(current);
 #if defined(UINTPTR_MAX) && defined(KLS_USE_ADDR_ALIGN)
     assert(current->offset >= 0);
-    assert((uintptr_t)current->data < UINTPTR_MAX - current->offset);
-    uintptr_t addr = (uintptr_t)current->data
+    assert((uintptr_t)current < UINTPTR_MAX - current->offset);
+    uintptr_t addr = (uintptr_t)current
                      + (uintptr_t)current->offset;
 
     const ptrdiff_t padding =
@@ -3041,11 +3040,11 @@ void *kls_temp_pop(Koliseo_Temp *t_kls, ptrdiff_t size, ptrdiff_t align,
         fprintf(stderr, "[KLS] Failed %s() call.\n", __func__);
         return NULL;
     }
-    char *p = current->data + current->offset - padding - size * count;
+    char *p = (char*)current + current->offset - padding - size * count;
     current->prev_offset = current->offset;
     current->offset -= padding + size * count;
 #ifdef KLS_DEBUG_CORE
-    kls_log(current, "KLS", "Popped (%td) for Temp_KLS. Curr offset: { %p }.", size, kls->data + kls->offset);
+    kls_log(current, "KLS", "Popped (%td) for Temp_KLS. Curr offset: { %p }.", size, (char*)kls + kls->offset);
 #endif
     if (kls->conf.collect_stats) {
         kls->stats.tot_temp_pops += 1;

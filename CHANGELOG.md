@@ -14,6 +14,7 @@
 
 ### Changed
 
+- Drop `data` field
 - Refactor hooks to drop `_handler` suffix
 - Drop `KLS_Err_Handlers`
   - Now `KLS_Conf` has a `push_err_handler` field, compatible with `bridge_handler` from `0.7`
