@@ -14,6 +14,7 @@
 
 ### Changed
 
+- Rename `KLSFmt` to `KLS_Fmt`
 - Drop `data` field
 - Refactor hooks to drop `_handler` suffix
 - Drop `KLS_Err_Handlers`

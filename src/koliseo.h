@@ -380,11 +380,11 @@ typedef struct Koliseo {
  * Defines a format string for Koliseo.
  * @see KLSArg()
  */
-#define KLSFmt "KLS {begin: %p, curr: %p, size: %td, offset: %td, has_temp: %i, base_align: %td}"
+#define KLS_Fmt "KLS {begin: %p, curr: %p, size: %td, offset: %td, has_temp: %i, base_align: %td}"
 
 /**
  * Defines a format macro for Koliseo args.
- * @see KLSFmt
+ * @see KLS_Fmt
  */
 #define KLS_Arg(kls) (void*)(kls),(void*)((kls)+(kls->offset)),(kls->size),(kls->offset),(kls->has_temp),(kls->base_align)
 
