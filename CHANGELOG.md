@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.1] - Unreleased
+
+### Changed
+
+- Guard checking user-provided alignment with `KLS_USE_ADDR_ALIGN` so that it's opt-in
+
 ## [0.8.0] - 2026-12-21
 
 ### Added
