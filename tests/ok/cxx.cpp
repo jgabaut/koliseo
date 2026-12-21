@@ -4,6 +4,10 @@
 
 int main(void)
 {
-    printf("Using koliseo v%s, C++ v%li\n", string_koliseo_version(), __cplusplus);
+#ifdef __cplusplus
+    printf("Using koliseo v%s from C++!\n", string_koliseo_version());
+#else
+    printf("Using koliseo v%s without C++?\n", string_koliseo_version());
+#endif
     return 0;
 }
