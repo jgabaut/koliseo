@@ -899,6 +899,7 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
                 }
                 return NULL;
             }
+#ifdef UINTPTR_MAX
             const ptrdiff_t deduced = kls__deduce_align((const char*)kls);
             if (deduced < align) {
 #ifndef KOLISEO_HAS_LOCATE
@@ -916,6 +917,7 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
                 }
                 return NULL;
             }
+#endif // UINTPTR_MAX
             kls->base_align = align;
         }
         kls->size = size;
