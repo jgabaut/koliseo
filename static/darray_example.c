@@ -35,8 +35,8 @@ int main(int argc, char** argv)
             return 1;
         }
     }
-    assert(darray->capacity = 16);
-    assert(darray->count = 11);
+    assert(darray->capacity == 16);
+    assert(darray->count == 11);
 
     for (int i = 0; i < darray->count; i++) {
         printf("{#%i: %i}\n", i, darray->items[i]);
@@ -106,8 +106,8 @@ int main(int argc, char** argv)
             return 1;
         }
     }
-    assert(darray_t->capacity = 16);
-    assert(darray_t->count = 11);
+    assert(darray_t->capacity == 16);
+    assert(darray_t->count == 11);
 
     for (int i = 0; i < darray_t->count; i++) {
         printf("{#%i: %i}\n", i, darray_t->items[i]);

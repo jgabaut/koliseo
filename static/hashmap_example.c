@@ -8,7 +8,7 @@ static uint64_t my_hash_str(const char *s, size_t len) {
         h ^= (uint64_t)p[i];
         h *= 1099511628211ULL;
     }
-    printf("%s() %s -> #[%llu]\n", __func__, s, h);
+    printf("%s() %s -> #[%lu]\n", __func__, s, h);
     return h;
 }
 #define HASHMAP_HASH my_hash_str
