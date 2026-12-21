@@ -899,6 +899,23 @@ Koliseo *kls_new_alloc_ext_dbg(ptrdiff_t size, KLS_Alloc_Strat alloc_strat, KLS_
                 }
                 return NULL;
             }
+            const ptrdiff_t deduced = kls__deduce_align((const char*)kls);
+            if (deduced < align) {
+#ifndef KOLISEO_HAS_LOCATE
+                fprintf(stderr,
+                        "[ERROR]    at %s():  invalid buffer alignment (%td): less than promised (%td).\n",
+                        __func__, deduced, align);
+#else
+                fprintf(stderr,
+                        "[ERROR] " KLS_Loc_Fmt "%s():  invalid buffer alignment (%td): less than promised (%td).\n",
+                        KLS_Loc_Arg(loc), __func__, deduced, align);
+#endif // KOLISEO_HAS_LOCATE
+                if (alloc_strat.mode == KLS_ALLOC_MODE_FUNC && alloc_strat.func.owning) {
+                    assert(alloc_strat.func.free_func);
+                    alloc_strat.func.free_func(p);
+                }
+                return NULL;
+            }
             kls->base_align = align;
         }
         kls->size = size;
