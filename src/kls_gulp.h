@@ -93,11 +93,6 @@ typedef enum Gulp_Res {
  */
 #define Gulp_Res_Arg(gr) (string_from_Gulp_Res((gr)))
 
-/**
- * String array for representations of Gulp_Res.
- * @see string_from_Gulp_Res()
- */
-extern const char* gulp_res_names[TOT_GULP_RES+1];
 const char* string_from_Gulp_Res(Gulp_Res g);
 
 //static char * kls_read_file(Koliseo* kls, const char * f_name, Gulp_Res * err, size_t * f_size, ...);
@@ -114,22 +109,7 @@ Kstr * try_kls_gulp_file_to_kstr(Koliseo* kls, const char * filepath, size_t max
 #ifdef KLS_GULP_IMPLEMENTATION
 
 /**
- * Contains the constant string representation of Gulp_Res values.
- * @see Gulp_Res
- */
-const char* gulp_res_names[TOT_GULP_RES+1] = {
-    [GULP_FILE_OK] = "Success",
-    [GULP_FILE_NOT_EXIST] = "File does not exist",
-    [GULP_FILE_TOO_LARGE] = "File is too large",
-    [GULP_FILE_READ_ERROR] = "File could not be read",
-    [GULP_FILE_CONTAINS_NULLCHAR] = "File contains nullchar",
-    [GULP_FILE_KLS_NULL] = "Koliseo was NULL",
-    [TOT_GULP_RES] = "Total of Gulp_Res values",
-};
-
-/**
  * Return a constant string for the passed Gulp_Res.
- * @see gulp_res_names
  * @see Gulp_Res
  * @param g The Gulp_Res to get a string for.
  * @return A constant string representation of passed Gulp_Res.
@@ -137,7 +117,22 @@ const char* gulp_res_names[TOT_GULP_RES+1] = {
 const char* string_from_Gulp_Res(Gulp_Res g)
 {
     assert(g >= 0 && g < TOT_GULP_RES && "Unexpected Gulp_Res value");
-    return gulp_res_names[g];
+    switch (g) {
+    case GULP_FILE_OK:
+        return "Success";
+    case GULP_FILE_NOT_EXIST:
+        return "File does not exist";
+    case GULP_FILE_TOO_LARGE:
+        return "File is too large";
+    case GULP_FILE_READ_ERROR:
+        return "File could not be read";
+    case GULP_FILE_CONTAINS_NULLCHAR:
+        return "File contains nullchar";
+    case GULP_FILE_KLS_NULL:
+        return "Koliseo was NULL";
+    default:
+        return "Unknown error";
+    }
 }
 
 /**
@@ -149,7 +144,7 @@ const char* string_from_Gulp_Res(Gulp_Res g)
  */
 Kstr kstr_new(const char* data, size_t len)
 {
-    return (Kstr) {
+    return KLS_CLIT(Kstr) {
         .data = data,
         .len = len,
     };
@@ -515,7 +510,7 @@ char * kls_gulp_file_sized(Koliseo* kls, const char * filepath, Gulp_Res * err, 
  */
 char * try_kls_gulp_file(Koliseo* kls, const char * filepath, size_t max_size)
 {
-    Gulp_Res err = -1;
+    Gulp_Res err = (Gulp_Res) -1;
 
     char* res = kls_gulp_file_sized(kls, filepath, &err, max_size);
 
@@ -656,7 +651,7 @@ Kstr * kls_gulp_file_sized_to_kstr(Koliseo* kls, const char * filepath, Gulp_Res
  */
 Kstr * try_kls_gulp_file_to_kstr(Koliseo* kls, const char * filepath, size_t max_size, bool allow_nullchar)
 {
-    Gulp_Res err = -1;
+    Gulp_Res err = (Gulp_Res) -1;
 
     Kstr * res = NULL;
     res = kls_gulp_file_sized_to_kstr(kls, filepath, &err, max_size, allow_nullchar);

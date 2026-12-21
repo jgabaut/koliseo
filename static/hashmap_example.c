@@ -8,7 +8,7 @@ static uint64_t my_hash_str(const char *s, size_t len) {
         h ^= (uint64_t)p[i];
         h *= 1099511628211ULL;
     }
-    printf("%s() %s -> #[%llu]\n", __func__, s, h);
+    printf("%s() %s -> #[%lu]\n", __func__, s, h);
     return h;
 }
 #define HASHMAP_HASH my_hash_str
@@ -26,13 +26,25 @@ static uint64_t my_hash_str(const char *s, size_t len) {
 int main(void) {
 
     Koliseo* kls = kls_new(KLS_DEFAULT_SIZE*4);
+    if (!kls) return 1;
 
     hash_map_int *map = hashmap_int_new(kls, 256);
+    if (!map) {
+        kls_free(kls);
+        return 1;
+    }
 
+    bool collision = false;
     int x = 42;
     int y = 420;
-    hashmap_int_push(map, "answer", &x);
-    hashmap_int_push(map, "num", &y);
+    if (!hashmap_int_push(map, "answer", &x, &collision)) {
+        kls_free(kls);
+        return 1;
+    }
+    if (!hashmap_int_push(map, "num", &y, &collision)) {
+        kls_free(kls);
+        return 1;
+    }
     int *v = hashmap_int_get(map, "answer");
     if (v) printf("answer: %d\n", *v);
     hashmap_int_remove(map, "answer");
@@ -42,20 +54,30 @@ int main(void) {
     for (size_t i = 0; i < map->bucket_count; i++) {
         da_hash_map_int_node* node = map->buckets[i];
         for (size_t j = 0; j < node->count; j++) {
-            printf("%s (#%llu): %i\n", node->items[j].key, i, *(node->items[j].value));
+            printf("%s (#%zu): %i\n", node->items[j].key, i, *(node->items[j].value));
         }
     }
 
     hash_map_char *c_map = hashmap_char_new(kls, 256);
+    if (!c_map) {
+        kls_free(kls);
+        return 1;
+    }
     char c = 'w';
     char d = 'a';
-    hashmap_char_push(c_map, "foo", &c);
-    hashmap_char_push(c_map, "bar", &d);
+    if (!hashmap_char_push(c_map, "foo", &c, &collision)) {
+        kls_free(kls);
+        return 1;
+    }
+    if (!hashmap_char_push(c_map, "bar", &d, &collision)) {
+        kls_free(kls);
+        return 1;
+    }
 
     for (size_t i = 0; i < c_map->bucket_count; i++) {
         da_hash_map_char_node* node = c_map->buckets[i];
         for (size_t j = 0; j < node->count; j++) {
-            printf("%s (#%llu): %c\n", node->items[j].key, i, *(node->items[j].value));
+            printf("%s (#%zu): %c\n", node->items[j].key, i, *(node->items[j].value));
         }
     }
 

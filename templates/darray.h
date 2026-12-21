@@ -96,7 +96,7 @@ typedef int (*DARRAY_IMPL(cmp_fn))(const DARRAY_T*, const DARRAY_T*);
 #ifdef DARRAY_DECLS_ONLY
 
 DARRAY_LINKAGE
-void
+bool
 DARRAY_push(DARRAY_NAME* array, DARRAY_T item);
 
 DARRAY_LINKAGE
@@ -104,7 +104,7 @@ DARRAY_NAME
 DARRAY_init(Koliseo* kls);
 
 DARRAY_LINKAGE
-void
+bool
 DARRAY_push_t(DARRAY_NAME* array, DARRAY_T item);
 
 DARRAY_LINKAGE
@@ -120,12 +120,12 @@ DARRAY_sort(DARRAY_NAME* array, DARRAY_IMPL(cmp_fn) cmp);
 #else
 
 DARRAY_LINKAGE
-void
+bool
 DARRAY_push(DARRAY_NAME* array, DARRAY_T item)
 {
     if (array->use_temp) {
         fprintf(stderr, "In %s, at %i: %s(): array uses Koliseo_Temp\n", __FILE__, __LINE__, __func__);
-        exit(EXIT_FAILURE);
+        return false;
     }
     if(array->count >= array->capacity) {
         size_t old_cap = array->capacity;
@@ -134,11 +134,12 @@ DARRAY_push(DARRAY_NAME* array, DARRAY_T item)
         array->items = KLS_REPUSH(array->allocator.kls, array->items, DARRAY_T, old_cap, new_cap);
         if (!array->items) {
             fprintf(stderr, "In %s, at %i: %s(): failed KLS_REPUSH()\n", __FILE__, __LINE__, __func__);
-            exit(EXIT_FAILURE);
+            return false;
         }
         array->capacity = new_cap;
     }
     array->items[array->count++] = item;
+    return true;
 }
 
 DARRAY_LINKAGE
@@ -148,13 +149,12 @@ DARRAY_init(Koliseo* kls)
     // This functions sets the passed Koliseo as the backing memory for the array, and returns a pointer to it.
     if(kls == NULL) {
         fprintf(stderr,"In %s, at %i: %s(): kls was NULL.\n", __FILE__, __LINE__, __func__);
-        exit(EXIT_FAILURE);
+        return NULL;
     }
     DARRAY_NAME* res = KLS_PUSH_EX(kls, DARRAY_NAME, "from DARRAY_new()");
     if (res == NULL) {
         fprintf(stderr,"In %s, at %i: %s(): res was NULL.\n", __FILE__, __LINE__, __func__);
-        kls_free(res->allocator.kls);
-        exit(EXIT_FAILURE);
+        return NULL;
     }
     res->allocator.kls = kls;
     res->capacity = 4;
@@ -163,12 +163,12 @@ DARRAY_init(Koliseo* kls)
 }
 
 DARRAY_LINKAGE
-void
+bool
 DARRAY_push_t(DARRAY_NAME* array, DARRAY_T item)
 {
     if (!array->use_temp) {
         fprintf(stderr, "In %s, at %i: %s(): array uses Koliseo\n", __FILE__, __LINE__, __func__);
-        exit(EXIT_FAILURE);
+        return false;
     }
     if(array->count >= array->capacity) {
         size_t old_cap = array->capacity;
@@ -177,11 +177,12 @@ DARRAY_push_t(DARRAY_NAME* array, DARRAY_T item)
         array->items = KLS_REPUSH_T(array->allocator.t_kls, array->items, DARRAY_T, old_cap, new_cap);
         if (!array->items) {
             fprintf(stderr, "In %s, at %i: %s(): failed KLS_REPUSH()\n", __FILE__, __LINE__, __func__);
-            exit(EXIT_FAILURE);
+            return false;
         }
         array->capacity = new_cap;
     }
     array->items[array->count++] = item;
+    return true;
 }
 
 DARRAY_LINKAGE
@@ -191,13 +192,12 @@ DARRAY_init_t(Koliseo_Temp* t_kls)
     // This functions sets the passed Koliseo as the backing memory for the array, and returns a pointer to it.
     if(t_kls == NULL) {
         fprintf(stderr,"In %s, at %i: %s(): t_kls was NULL.\n", __FILE__, __LINE__, __func__);
-        exit(EXIT_FAILURE);
+        return NULL;
     }
     DARRAY_NAME* res = KLS_PUSH_T_EX(t_kls, DARRAY_NAME, "from DARRAY_new()");
     if (res == NULL) {
         fprintf(stderr,"In %s, at %i: %s(): res was NULL.\n", __FILE__, __LINE__, __func__);
-        kls_temp_end(res->allocator.t_kls);
-        exit(EXIT_FAILURE);
+        return NULL;
     }
     res->use_temp = true;
     res->allocator.t_kls = t_kls;

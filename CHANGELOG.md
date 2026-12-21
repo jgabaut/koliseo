@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.8.0] - 2026-12-21
+
+### Added
+
+- Add handling of overaligned pushes
+  - The offset-based alignment used depends on the backing buffer alignment
+  - When `KLS_Alloc_Strat.align` is `0`, `kls__deduce_align()` is used
+    - Builds with no support for `UINTPTR_MAX` get a default `1`
+    - Users can always specify the base alignment themselves if needed
+  - `KLS_Conf.ignore_base_align` can skip the overalign check if needed
+  - Builds with `-DKLS_USE_ADDR_ALIGN` can leverage `uintptr_t` to use address alignment
+
+### Changed
+
+- Rename `KLSFmt` to `KLS_Fmt`
+- Drop `data` field
+- Refactor hooks to drop `_handler` suffix
+- Drop `KLS_Err_Handlers`
+  - Now `KLS_Conf` has a `push_err_handler` field, compatible with `bridge_handler` from `0.7`
+- Refactor `new` function API to take `KLS_Push_Err_Handler*`
+- Expand `KLS_Push_Error` to include errors specific to `repush` calls
+  - Now `repush` calls also try calling a custom error handler if wanted, then go to `KLS_PANIC`
+- Drop `templates/kls_pit.h`
+- Drop transitory `KLS_OPTIONAL_PANIC`
+- `KLS_PANIC` is now always defined if user does not override it
+- Drop `kls_push_error_strings`
+- Prefix `STRINGIFY()` macros with `KLS_`
+- Bump `invil` to `0.2.34`
+- Bump `amboso` to `2.2.0`
+
 ## [0.7.1] - 2026-12-10
 
 ### Added

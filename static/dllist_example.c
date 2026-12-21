@@ -14,14 +14,31 @@ int main(void) {
     Koliseo* kls = NULL;
 
     kls = kls_new(KLS_DEFAULT_SIZE);
+    if (!kls) return 1;
 
     IntList* il = IntList_newList_kls(kls);
+    if (!il) {
+        kls_free(kls);
+        return 1;
+    }
     int two = 2;
     int_item* node = IntList_newNode_kls(kls, &two);
+    if (!node) {
+        kls_free(kls);
+        return 1;
+    }
     int four = 4;
     int_item* node_2 = IntList_newNode_kls(kls, &four);
+    if (!node_2) {
+        kls_free(kls);
+        return 1;
+    }
     int zero = 0;
     int_item* node_3 = IntList_newNode_kls(kls, &zero);
+    if (!node_3) {
+        kls_free(kls);
+        return 1;
+    }
     IntList_insertBeginning(il, node_2);
     IntList_insertEnd(il, node);
     IntList_insertAfter(il, node, node_3);

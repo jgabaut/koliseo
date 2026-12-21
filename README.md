@@ -6,12 +6,16 @@
 
 + [What is this thing?](#witt)
   + [Basic example](#basic_example)
+  + [Signed sizes](#signed_sizes)
+  + [Alignment](#alignment)
   + [Prerequisites](#prerequisites)
   + [Configuration](#config)
   + [Building](#building)
   + [Extra features](#extra_features)
     + [Debug](#extra_debug)
     + [Thread-local push error buffer](#extra_push_errbuf)
+    + [Optional abort](#extra_paranoid)
+    + [Optional address alignment](#extra_addr_align)
     + [Locate](#extra_locate)
     + [Gulp](#extra_gulp)
     + [Region](#extra_region)
@@ -33,13 +37,14 @@
   - A dedicated temporary arena `Koliseo_Temp` API
   - Support for `ASan` checks on arena memory usage
   - Support for optional chaining of arenas on space exhaustion
-  - Customizable error handlers (see [this section](#errors))
+  - Customizable error handling (see [this section](#errors))
   - Customizable extension slot (see [this section](#extensions))
     - See the [region](#extra_region) section for an example
   - Customizable templates for data structs using the arena (see [this section](#templates))
   - Optional extra features (see [this section](#extra_features))
 
   If you compile it without defining any special macros, you will get the basic functionality.
+  It uses some `C11` features (`_Alignof`, `max_align_t`) with common fallbacks, it should build on most `C99/C++11` compilers.
 
 ## Basic example <a name = "basic_example"></a>
 
@@ -141,6 +146,26 @@ int main(void)
 
   For more documentation on the available functions, see [this section.](#docs)
 
+## Signed sizes <a name = "signed_sizes"></a>
+
+  This library uses signed sizes (`ptrdiff_t`), meaning it does not support sizes above `PTRDIFF_MAX`. Trying to use one should result in an error.
+
+## Alignment <a name = "alignment"></a>
+
+  This library uses offset-based alignment, whose correctness has an upper limit in the backing memory alignment.
+
+  Address-based alignment needs `uintptr_t` and the conversion only guarantees a round-trip, so it's not used by default.
+
+  If you want to use address-based alignment, padding the pointer instead of the offset, you can build with `-DKLS_USE_ADDR_ALIGN`. This will disable checks on for overalign.
+
+  Users can use `KLS_Alloc_Strat.align` to pass in the alignment themselves.
+  When that field is `0`, `Koliseo` initialisation probes base alignment using `uintptr_t`, which means on platforms lacking support for that it only supports alignment of `1`.
+
+  When using `malloc` as a provider, support for fundamental alignment is guaranteed (`align <= KLS_ALIGNOF(max_align_t)`).
+  When using a static buffer, you can use `alignas` if you have support for it.
+
+  If you want to turn off the checks for overaligned requests without using address-based alignment, use `KLS_Conf.ignore_base_align`.
+
 ## Prerequisites <a name = "prerequisites"></a>
 
   To build the `demo` binary, you need:
@@ -174,8 +199,7 @@ int main(void)
     - By default, enabling debug this way also adds `-DKLS_SETCONF_DEBUG` to the demo build. This preproc guard lets you really debug kls initialisation, by printing logs from inside `kls_set_conf()`.
   - Run `./configure --enable-locate` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_LOCATE` flag.
   - Run `./configure --enable-push-errbuf` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_DEFAULT_PUSH_ERRBUF` flag.
-  - Run `./configure --enable-region` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_REGION` flag. :construction: (After 0.5, this is no longer relevant) :construction:
-  - Run `./configure --enable-gulp` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_GULP` flag. :construction: (After 0.5, this is no longer relevant) :construction:
+  - Run `./configure --enable-paranoid` to setup the `Makefile` appropriately and build with `-DKLS_PARANOID` flag.
   - Run `./configure --enable-exper` to setup the `Makefile` appropriately and build with `-DKOLISEO_HAS_EXPER` flag.
 
 
@@ -190,16 +214,24 @@ int main(void)
   By default, extended functionalities are not included in the build, with each feature needing a preprocessor macro to be defined before including the library header.
   You can find hints on configuration [here,](#config) or the list of macros [here.](#extras_howto)
 
-### :construction: Disclaimer: after version 0.5, the Region and Gulp features are no longer bundled in the main koliseo.c file, after being moved to their own files. Read below for more info. :construction:
-
 ### Core debug <a name = "extra_debug"></a>
 
   Extra debug for core calls, may be too verbose for some applications.
 
 ### Thread-local push error buffer <a name = "extra_push_errbuf"></a>
 
-  Thread-local buffer for last push error (`errno`-like)
-  On builds missing support for `thread_local`, `KLS_HAS_DEFAULT_PUSH_ERRBUF` is defined as `0`
+  Thread-local buffer for last push error (`errno`-like).
+  On builds missing support for `thread_local`, `KLS_HAS_DEFAULT_PUSH_ERRBUF` is defined as `0`.
+
+### Optional abort <a name = "extra_paranoid"></a>
+
+  Optional `abort()` just before returning `NULL` from a `push`/`repush` call.
+
+### Optional address alignment <a name = "extra_addr_align"></a>
+
+  Optional usage of `uintptr_t` conversion for aligning returned pointers independently of backing buffer alignment.
+
+  For more details, see the [alignment](#alignment) section.
 
 ### Locate <a name = "extra_locate"></a>
 
@@ -207,18 +239,14 @@ int main(void)
 
 ### Gulp <a name = "extra_gulp"></a>
 
-  :construction: Disclaimer: after version 0.5, the Gulp feature is no longer present inside the main koliseo.c file. It has been reimplemented in [kls_gulp.h](./src/kls_gulp.h) file. :construction:
-
   Utility to memory-map a file (always the best idea, right?) to a C string, by providing the filepath.
   - Also includes a minimal string-view API, in case you want to work on the file contents differently.
+  See [kls_gulp.h](./src/kls_gulp.h).
 
 ### Region <a name = "extra_region"></a>
 
-
-  :construction: Disclaimer: after version 0.5, the Region feature is no longer present inside the main koliseo.c file. It has been reimplemented as an extension, in kls_region.c file. :construction:
-  :construction: See the [Extension section](#extensions). :construction:
-
   A ready-to-go index for every allocation you make.
+  See the [Extension section](#extensions).
   - It uses a linked list and has some the memory overhead, due to hosting a couple static string buffers for the tags, so it may not be suited for all usecases.
   - Offers extended API with tagging arguments, to type/name your references
   - For now, two allocations backends can be chosen for the list, it can be stored:
@@ -227,6 +255,7 @@ int main(void)
     - Using the global allocator (from malloc)
   - Extra utility functions
     - Help you estimate relative memory usage by some particular type of object. May prove useful in some scenarios.
+  See [kls_region.h](./src/kls_region.h).
 
 ### Templates <a name = "templates"></a>
 
@@ -264,31 +293,31 @@ int main(void)
 
   The preprocessor macros to enable them manually are:
 
-  - Region: `KOLISEO_HAS_REGION` :construction: (After 0.5, this macro is no longer used) :construction:
   - Debug: `KLS_DEBUG_CORE`
   - Locate: `KOLISEO_HAS_LOCATE`
   - Thread-local push error buffer: `KOLISEO_HAS_DEFAULT_PUSH_ERRBUF`
-  - Gulp: `KOLISEO_HAS_GULP` :construction: (After 0.5, this macro is no longer used) :construction:
+  - Address alignment: `KLS_USE_ADDR_ALIGN`
   - Experimental: `KOLISEO_HAS_EXPER`
 
 ## Error handling <a name = "errors"></a>
 
-  You can set custom error handlers to override the default behaviour:
+  You can set a custom error handler to override the default behaviour:
 
 ```c
-typedef struct KLS_Err_Handlers {
-    KLS_OOM_Handler* OOM_handler; /**< Pointer to handler for Out-Of-Memory errors in push calls.*/
-    KLS_PTRDIFF_MAX_Handler* PTRDIFF_MAX_handler; /**< Pointer to handler for count > (PTRDIFF_MAX / size) errors in push calls.*/
-    KLS_ZEROCOUNT_Handler* ZEROCOUNT_handler; /**< Pointer to handler for zero-count errors in push calls.*/
-} KLS_Err_Handlers;
+#ifndef KOLISEO_HAS_LOCATE
+typedef void(KLS_Push_Err_Handler)(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, KLS_Push_Error error, const char* caller_name); /**< Used to pass an error handler for push call error.*/
+#else
+typedef void(KLS_Push_Err_Handler)(struct Koliseo* kls, ptrdiff_t available, ptrdiff_t padding, ptrdiff_t size, ptrdiff_t align, ptrdiff_t count, KLS_Push_Error error, const char* caller_name, Koliseo_Loc loc); /**< Used to pass an error handler for push call error.*/
+#endif
+
 typedef struct KLS_Conf {
     // [More fields...]
-    KLS_Err_Handlers err_handlers; /**< Used to pass custom error handlers for push calls.*/
+    KLS_Push_Err_Handler* push_err_handler; /**< Used to pass custom error handler for push calls.*/
 } KLS_Conf;
 ```
 
-  Default handlers print a notice to `stderr` and call `exit()`.
-  Some errors (e.g. invalid size or align) do not support custom handling as of now, instead causing push calls to return `NULL`.
+  Default handler prints a notice to `stderr`.
+  If you want the library to also call `abort()` by default when a push/repush call would return `NULL`, build with [`KLS_PARANOID`](#extra_paranoid).
 
 ## Extensions <a name = "extensions"></a>
 
@@ -296,14 +325,14 @@ typedef struct KLS_Conf {
 
 ```c
 typedef struct KLS_Hooks {
-    KLS_hook_on_new* on_new_handler; /**< Used to pass custom new handler for kls_new_alloc calls.*/
-    KLS_hook_on_free* on_free_handler; /**< Used to pass custom free handler for kls_free calls.*/
-    KLS_hook_on_push* on_push_handler; /**< Used to pass custom push handler for kls_push calls.*/
-    KLS_hook_on_repush_last* on_repush_last_handler; /**< Used to pass custom push handler for kls_repush calls that extend the last allocation (otherwise, the on_push handler fires).*/
-    KLS_hook_on_temp_start* on_temp_start_handler; /**< Used to pass custom start handler for kls_temp_start calls.*/
-    KLS_hook_on_temp_free* on_temp_free_handler; /**< Used to pass custom free handler for kls_temp_end calls.*/
-    KLS_hook_on_temp_push* on_temp_push_handler; /**< Used to pass custom push handler for kls_temp_push calls.*/
-    KLS_hook_on_temp_repush_last* on_temp_repush_last_handler; /**< Used to pass custom push handler for kls_temp_repush calls that extend the last allocation (otherwise, the on_temp_push handler fires).*/
+    KLS_hook_on_new* on_new; /**< Used to pass custom new handler for kls_new_alloc calls.*/
+    KLS_hook_on_free* on_free; /**< Used to pass custom free handler for kls_free calls.*/
+    KLS_hook_on_push* on_push; /**< Used to pass custom push handler for kls_push calls.*/
+    KLS_hook_on_repush_last* on_repush_last; /**< Used to pass custom push handler for kls_repush calls that extend the last allocation (otherwise, the on_push handler fires).*/
+    KLS_hook_on_temp_start* on_temp_start; /**< Used to pass custom start handler for kls_temp_start calls.*/
+    KLS_hook_on_temp_free* on_temp_free; /**< Used to pass custom free handler for kls_temp_end calls.*/
+    KLS_hook_on_temp_push* on_temp_push; /**< Used to pass custom push handler for kls_temp_push calls.*/
+    KLS_hook_on_temp_repush_last* on_temp_repush_last; /**< Used to pass custom push handler for kls_temp_repush calls that extend the last allocation (otherwise, the on_temp_push handler fires).*/
 } KLS_Hooks;
 ```
   For example, `src/kls_region.h` shows how to implement support for keeping track of all allocated memory regions. See the [Region section](#extra_region).

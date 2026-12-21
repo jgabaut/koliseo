@@ -60,13 +60,6 @@ typedef enum KLS_RegList_Alloc_Backend {
 } KLS_RegList_Alloc_Backend;
 
 /**
- * Defines strings for KLS_RegList_Alloc_Backend values.
- * @see KLS_RegList_Alloc_Backend
- * @see kls_reglist_backend_string()
- */
-extern const char* kls_reglist_backend_strings[KLS_REGLIST_TOTAL_BACKENDS];
-
-/**
  * Returns the string corresponding to passed kls_be.
  * @see KLS_RegList_Alloc_Backend
  * @see kls_reglist_backend_strings
@@ -131,16 +124,29 @@ bool KLS_autoregion_on_temp_repush_last(struct Koliseo_Temp* t_kls, ptrdiff_t pa
 #endif // KOLISEO_HAS_LOCATE
 
 #ifndef KLS_DEFAULT_HOOKS
-#define KLS_DEFAULT_HOOKS (KLS_Hooks) { \
-        .on_new_handler = &KLS_autoregion_on_new, \
-        .on_free_handler = &KLS_autoregion_on_free, \
-        .on_push_handler =  &KLS_autoregion_on_push, \
-        .on_repush_last_handler =  &KLS_autoregion_on_repush_last, \
-        .on_temp_start_handler = &KLS_autoregion_on_temp_start, \
-        .on_temp_free_handler = &KLS_autoregion_on_temp_free, \
-        .on_temp_push_handler = &KLS_autoregion_on_temp_push, \
-        .on_temp_repush_last_handler = &KLS_autoregion_on_temp_repush_last, \
+#ifndef __cplusplus
+#define KLS_DEFAULT_HOOKS KLS_CLIT(KLS_Hooks) { \
+        .on_new = &KLS_autoregion_on_new, \
+        .on_free = &KLS_autoregion_on_free, \
+        .on_push =  &KLS_autoregion_on_push, \
+        .on_repush_last =  &KLS_autoregion_on_repush_last, \
+        .on_temp_start = &KLS_autoregion_on_temp_start, \
+        .on_temp_free = &KLS_autoregion_on_temp_free, \
+        .on_temp_push = &KLS_autoregion_on_temp_push, \
+        .on_temp_repush_last = &KLS_autoregion_on_temp_repush_last, \
     }
+#else
+#define KLS_DEFAULT_HOOKS KLS_CLIT(KLS_Hooks) { \
+        &KLS_autoregion_on_new, \
+        &KLS_autoregion_on_free, \
+        &KLS_autoregion_on_push, \
+        &KLS_autoregion_on_repush_last, \
+        &KLS_autoregion_on_temp_start, \
+        &KLS_autoregion_on_temp_free, \
+        &KLS_autoregion_on_temp_push, \
+        &KLS_autoregion_on_temp_repush_last, \
+    }
+#endif
 #endif // KLS_DEFAULT_HOOKS
 
 #include "koliseo.h"
@@ -158,6 +164,7 @@ typedef struct KLS_Region {
     char name[KLS_REGION_MAX_NAME_SIZE + 1];   /**< Name field for the KLS_Region.*/
     char desc[KLS_REGION_MAX_DESC_SIZE + 1];   /**< Description field for the KLS_Region.*/
     int type;	  /**< Used to identify which type the KLS_Region holds.*/
+    Koliseo* origin;     /**< Origin of this memory region.*/
 #ifdef KOLISEO_HAS_LOCATE
     Koliseo_Loc loc;    /**< Source position of allocation call.*/
 #endif // KOLISEO_HAS_LOCATE
@@ -288,3 +295,9 @@ void kls_usageReport(Koliseo *);
 ptrdiff_t kls_type_usage(int, Koliseo *);
 ptrdiff_t kls_total_padding(Koliseo *);
 int kls_get_maxRegions_KLS_BASIC(Koliseo *kls);
+
+#ifdef KOLISEO_HAS_EXPER
+char* kls__conjure(const KLS_Region*, const Koliseo *);
+bool kls_conjure(const KLS_Region*, char**);
+#define KLS_CONJURE(r, out) kls_conjure((r), (char**)(&out))
+#endif // KOLISEO_HAS_EXPER
