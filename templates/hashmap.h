@@ -160,7 +160,7 @@ static uint64_t HASHMAP_murmur2_hash_str(const char *key, size_t len)
 
     uint64_t h = len * m;
 
-    const uint8_t *p = key;
+    const uint8_t *p = (const uint8_t*)key;
     const uint8_t *end = p + (len & ~7ULL);
 
     while (p < end) {

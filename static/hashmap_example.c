@@ -54,7 +54,7 @@ int main(void) {
     for (size_t i = 0; i < map->bucket_count; i++) {
         da_hash_map_int_node* node = map->buckets[i];
         for (size_t j = 0; j < node->count; j++) {
-            printf("%s (#%llu): %i\n", node->items[j].key, i, *(node->items[j].value));
+            printf("%s (#%zu): %i\n", node->items[j].key, i, *(node->items[j].value));
         }
     }
 
@@ -77,7 +77,7 @@ int main(void) {
     for (size_t i = 0; i < c_map->bucket_count; i++) {
         da_hash_map_char_node* node = c_map->buckets[i];
         for (size_t j = 0; j < node->count; j++) {
-            printf("%s (#%llu): %c\n", node->items[j].key, i, *(node->items[j].value));
+            printf("%s (#%zu): %c\n", node->items[j].key, i, *(node->items[j].value));
         }
     }
 
