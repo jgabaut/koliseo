@@ -2,6 +2,12 @@
 
 ## [0.8.1] - Unreleased
 
+### Added
+
+- Add `KLS_API` marker on function declarations
+  - Building a `.dll` should be done with `-DKOLISEO_BUILD_SHARED`
+  - Using a `.dll` should be done with `-DKOLISEO_USE_BUILD_SHARED`
+
 ### Changed
 
 - Guard checking user-provided alignment with `KLS_USE_ADDR_ALIGN` so that it's opt-in
