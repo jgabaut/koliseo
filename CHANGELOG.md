@@ -12,6 +12,9 @@
 ### Changed
 
 - Guard checking user-provided alignment with `KLS_USE_ADDR_ALIGN` so that it's opt-in
+- Trim `kls_region.h`:
+  - Drop `time.h`
+  - Drop `_POSIX_C_SOURCE` definition
 - Bump `amboso` to `2.2.1`
 
 ## [0.8.0] - 2026-12-21
