@@ -179,8 +179,8 @@ DARRAY_init(Koliseo* kls)
         return NULL;
     }
     res->allocator.kls = kls;
-    res->capacity = 4;
-    res->items = KLS_PUSH_ARR(kls, DARRAY_T, 4);
+    res->capacity = DARRAY_STARTING_CAPACITY;
+    res->items = KLS_PUSH_ARR(kls, DARRAY_T, DARRAY_STARTING_CAPACITY);
     return res;
 }
 
