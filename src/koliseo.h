@@ -107,23 +107,40 @@ typedef struct Koliseo_Loc {
 typedef void*(kls_alloc_func)(size_t); /**< Used to select an allocation function for the arena's backing memory.*/
 typedef void(kls_free_func)(void*); /**< Used to select a free function for the arena's backing memory.*/
 
+/**
+ * Used to define allocation mode for KLS_Alloc_Strat.
+ * @see kls_alloc_strat_buf_ex()
+ * @see kls_alloc_strat_func_ex()
+ */
 typedef enum KLS_Alloc_Strat_Mode {
     KLS_ALLOC_MODE_FUNC, /**< Used with KLS_Alloc_Func_Meta for malloc-like allocation.*/
     KLS_ALLOC_MODE_MEM, /**< Used with a memory buffer. Implies non-owning usage, so kls_free will not try to free the buffer.*/
-} KLS_Alloc_Strat_Mode; /**< Used to define allocation mode for KLS_Alloc_Strat.*/
+} KLS_Alloc_Strat_Mode;
 
+/**
+ * Used to define a KLS_Alloc_Strat with mode KLS_ALLOC_MODE_FUNC.
+ * @see kls_alloc_strat_func_ex()
+ * @see kls_alloc_strat_func()
+ */
 typedef struct KLS_Alloc_Func_Meta {
     kls_alloc_func* alloc_func; /**< Malloc-like function pointer to use.*/
     kls_free_func* free_func; /**< free-like function pointer to use.*/
     bool owning; /**< Defines if the Koliseo owns the memory buffer. If false, kls_free will not try to free the buffer.*/
-} KLS_Alloc_Func_Meta; /**< Used to define a KLS_Alloc_Strat with mode KLS_ALLOC_MODE_FUNC.*/
+} KLS_Alloc_Func_Meta;
 
+/**
+ * Used to define an allocation strategy for a Koliseo.
+ * @see kls_alloc_strat_buf_ex()
+ * @see kls_alloc_strat_buf()
+ * @see kls_alloc_strat_func_ex()
+ * @see kls_alloc_strat_func()
+ */
 typedef struct KLS_Alloc_Strat {
     KLS_Alloc_Strat_Mode mode; /**< Defines the allocation mode.*/
     KLS_Alloc_Func_Meta func; /**< Metadata for malloc-like allocation, used with KLS_ALLOC_MODE_FUNC.*/
     void* mem; /**< Pointer to memory buffer, used with mode KLS_ALLOC_MODE_MEM.*/
     ptrdiff_t align; /**< Alignment of the backing buffer. If set to 0, kls__deduce_align() will be used.*/
-} KLS_Alloc_Strat; /**< Used to define an allocation strategy.*/
+} KLS_Alloc_Strat;
 
 #define KLS_STRINGIFY_2(x) #x
 
