@@ -156,7 +156,7 @@ int main(void)
 
   Address-based alignment needs `uintptr_t` and the conversion only guarantees a round-trip, so it's not used by default.
 
-  If you want to use address-based alignment, padding the pointer instead of the offset, you can build with `-DKLS_USE_ADDR_ALIGN`. This will disable checks on for overalign.
+  If you want to use address-based alignment, padding the pointer instead of the offset, you can build with `-DKLS_USE_ADDR_ALIGN`. This will disable checks for overalign.
 
   Users can use `KLS_Alloc_Strat.align` to pass in the alignment themselves.
   When that field is `0`, `Koliseo` initialisation probes base alignment using `uintptr_t`, which means on platforms lacking support for that it only supports alignment of `1`.

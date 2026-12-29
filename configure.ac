@@ -1,5 +1,5 @@
 # Define the package name and version
-AC_INIT([koliseo], [0.8.0], [jgabaut@github.com])
+AC_INIT([koliseo], [0.8.1], [jgabaut@github.com])
 
 # Verify automake version and enable foreign option
 AM_INIT_AUTOMAKE([foreign -Wall])
@@ -57,7 +57,7 @@ case "${host_os}" in
         AC_SUBST([CCOMP], ["/usr/bin/x86_64-w64-mingw32-gcc"])
         AC_SUBST([OS], ["w64-mingw32"])
         AC_SUBST([TARGET], ["demo.exe"])
-        AC_SUBST([SHARED_CFLAGS], ["-shared"])
+        AC_SUBST([SHARED_CFLAGS], ["-shared -DKOLISEO_BUILD_SHARED"])
         AC_SUBST([SHARED_LIB], ["libkoliseo.dll"])
     ;;
     darwin*)
@@ -68,7 +68,7 @@ case "${host_os}" in
         AC_SUBST([KOLISEO_CFLAGS], [""])
         AC_SUBST([OS], ["darwin"])
         AC_SUBST([TARGET], ["demo"])
-        AC_SUBST([SHARED_CFLAGS], ["-dynamiclib -install_name @rpath/libkoliseo.dylib"])
+        AC_SUBST([SHARED_CFLAGS], ["-dynamiclib -install_name @rpath/libkoliseo.dylib -DKOLISEO_BUILD_SHARED"])
         AC_SUBST([SHARED_LIB], ["libkoliseo.dylib"])
     ;;
     linux*)
@@ -79,7 +79,7 @@ case "${host_os}" in
         AC_SUBST([KOLISEO_CFLAGS], [""])
         AC_SUBST([OS], ["Linux"])
         AC_SUBST([TARGET], ["demo"])
-        AC_SUBST([SHARED_CFLAGS], ["-shared"])
+        AC_SUBST([SHARED_CFLAGS], ["-shared -DKOLISEO_BUILD_SHARED"])
         AC_SUBST([SHARED_LIB], ["libkoliseo.so"])
     ;;
     *)
@@ -94,7 +94,7 @@ AM_CONDITIONAL([LINUX_BUILD], [test "$build_linux" = "yes"])
 # Set a default version number if not specified externally
 AC_ARG_VAR([VERSION], [Version number])
 if test -z "$VERSION"; then
-  VERSION="0.8.0"
+  VERSION="0.8.1"
 fi
 
 # Output variables to the config.h header

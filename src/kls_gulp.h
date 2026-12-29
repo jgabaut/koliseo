@@ -24,6 +24,9 @@
 
 #include "ctype.h" // Needed for isspace()...
 
+/**
+ * Defines a string view.
+ */
 typedef struct Kstr {
     const char* data;
     size_t len;

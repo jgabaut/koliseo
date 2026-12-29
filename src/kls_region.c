@@ -579,7 +579,7 @@ KLS_Region_List kls_rl_diff(Koliseo *kls, KLS_Region_List l1, KLS_Region_List l2
  * Computes a data pointer for the passed region into the passed Koliseo.
  * Returns NULL on invalid state (eg. region does not belong to passed Koliseo).
  * Conjured pointers are invalidated when the origin data is moved (eg. repushed).
- * @param r The KLS_Region to compure a data pointer for.
+ * @param r The KLS_Region to compute a data pointer for.
  * @return A char pointer to the computed offset.
  */
 char* kls__conjure(const KLS_Region *r, const Koliseo *kls)
@@ -597,7 +597,7 @@ char* kls__conjure(const KLS_Region *r, const Koliseo *kls)
  * Computes a data pointer for the passed region, storing the result into out.
  * Returns false on failure.
  * Conjured pointers are invalidated when the origin data is moved (eg. repushed).
- * @param r The KLS_Region to compure a data pointer for.
+ * @param r The KLS_Region to compute a data pointer for.
  * @param out Buffer to store the computed pointer.
  * @return True on success.
  */

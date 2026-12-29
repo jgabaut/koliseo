@@ -38,6 +38,12 @@ int main(int argc, char** argv)
     assert(darray->capacity == 16);
     assert(darray->count == 11);
 
+    if (!darray_int_reserve(darray, 32)) {
+        kls_free(kls);
+        return 1;
+    }
+    assert(darray->capacity == 32);
+
     for (int i = 0; i < darray->count; i++) {
         printf("{#%i: %i}\n", i, darray->items[i]);
     }
@@ -108,6 +114,12 @@ int main(int argc, char** argv)
     }
     assert(darray_t->capacity == 16);
     assert(darray_t->count == 11);
+
+    if (!darray_int_reserve(darray_t, 32)) {
+        kls_free(kls);
+        return 1;
+    }
+    assert(darray_t->capacity == 32);
 
     for (int i = 0; i < darray_t->count; i++) {
         printf("{#%i: %i}\n", i, darray_t->items[i]);

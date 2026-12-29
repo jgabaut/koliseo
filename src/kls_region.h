@@ -15,10 +15,6 @@
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
-#ifndef _WIN32
-#define _POSIX_C_SOURCE 200809L
-#endif
-#include <time.h>
 #include <stddef.h>
 #include <assert.h>
 #include <stdbool.h>
@@ -183,6 +179,10 @@ typedef struct KLS_list_region {
 
 typedef KLS_region_list_item *KLS_Region_List;
 
+/**
+ * Defines the configuration for autoregion extension.
+ * @see KLS_RegList_Alloc_Backend
+ */
 typedef struct KLS_Autoregion_Extension_Conf {
     int kls_autoset_regions; /**< If set to 1, make the Koliseo handle the KLS_Regions for its usage.*/
     KLS_RegList_Alloc_Backend kls_reglist_alloc_backend; /**< Sets the backend for the KLS_Regions allocation.*/
@@ -192,6 +192,11 @@ typedef struct KLS_Autoregion_Extension_Conf {
     ptrdiff_t tkls_reglist_kls_size; /**< Sets the size for reglist_kls when on KLS_REGLIST_ALLOC_KLS_BASIC.*/
 } KLS_Autoregion_Extension_Conf;
 
+/**
+ * Defines the data for autoregion extension.
+ * @see KLS_Region_List
+ * @see KLS_Autoregion_Extension_Conf
+ */
 typedef struct KLS_Autoregion_Extension_Data {
     KLS_Region_List regs;     /**< List of allocated Regions*/
     struct Koliseo *reglist_kls; /**< When conf.kls_reglist_alloc_backend is KLS_REGLIST_ALLOC_KLS_BASIC, points to the backing kls for regs list.*/
