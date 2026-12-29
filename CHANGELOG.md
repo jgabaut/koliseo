@@ -7,6 +7,7 @@
 - Add `KLS_API` marker on function declarations
   - Building a `.dll` should be done with `-DKOLISEO_BUILD_SHARED`
   - Using a `.dll` should be done with `-DKOLISEO_USE_BUILD_SHARED`
+- Add `DARRAY_reserve` to `templates/darray.h`
 
 ### Changed
 

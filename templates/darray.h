@@ -83,6 +83,7 @@ struct DARRAY_NAME {
 };
 
 
+#define DARRAY_reserve DARRAY_IMPL(reserve)
 #define DARRAY_push DARRAY_IMPL(push)
 #define DARRAY_init DARRAY_IMPL(init)
 #define DARRAY_push_t DARRAY_IMPL(push_t)
@@ -94,6 +95,10 @@ typedef int (*DARRAY_IMPL(cmp_fn))(const DARRAY_T*, const DARRAY_T*);
 #endif // DARRAY_HAS_SORT
 
 #ifdef DARRAY_DECLS_ONLY
+
+DARRAY_LINKAGE
+bool
+DARRAY_reserve(DARRAY_NAME* array, ptrdiff_t new_cap);
 
 DARRAY_LINKAGE
 bool
@@ -121,23 +126,40 @@ DARRAY_sort(DARRAY_NAME* array, DARRAY_IMPL(cmp_fn) cmp);
 
 DARRAY_LINKAGE
 bool
+DARRAY_reserve(DARRAY_NAME* array, ptrdiff_t new_cap)
+{
+    if (!array) return false;
+    if (new_cap > array->capacity) {
+        if (array->capacity == 0) {
+            array->capacity = DARRAY_STARTING_CAPACITY;
+        }
+        while (new_cap > array->capacity) {
+            size_t old_cap = array->capacity;
+            size_t new_cap = old_cap?old_cap*2:DARRAY_STARTING_CAPACITY;
+            if (array->use_temp) {
+                array->items = KLS_REPUSH_T(array->allocator.t_kls, array->items, DARRAY_T, old_cap, new_cap);
+            } else {
+                array->items = KLS_REPUSH(array->allocator.kls, array->items, DARRAY_T, old_cap, new_cap);
+            }
+            if (!array->items) {
+                fprintf(stderr, "In %s, at %i: %s(): failed KLS_REPUSH%s()\n", __FILE__, __LINE__, __func__, array->use_temp ? "_T" : "");
+                return false;
+            }
+            array->capacity = new_cap;
+        }
+    }
+    return true;
+}
+
+DARRAY_LINKAGE
+bool
 DARRAY_push(DARRAY_NAME* array, DARRAY_T item)
 {
     if (array->use_temp) {
         fprintf(stderr, "In %s, at %i: %s(): array uses Koliseo_Temp\n", __FILE__, __LINE__, __func__);
         return false;
     }
-    if(array->count >= array->capacity) {
-        size_t old_cap = array->capacity;
-        size_t new_cap = old_cap?old_cap*2:4;
-        // size_t new_size = new_cap * sizeof(DARRAY_T);
-        array->items = KLS_REPUSH(array->allocator.kls, array->items, DARRAY_T, old_cap, new_cap);
-        if (!array->items) {
-            fprintf(stderr, "In %s, at %i: %s(): failed KLS_REPUSH()\n", __FILE__, __LINE__, __func__);
-            return false;
-        }
-        array->capacity = new_cap;
-    }
+    if (!DARRAY_reserve(array, array->count + 1)) return false;
     array->items[array->count++] = item;
     return true;
 }
@@ -170,17 +192,7 @@ DARRAY_push_t(DARRAY_NAME* array, DARRAY_T item)
         fprintf(stderr, "In %s, at %i: %s(): array uses Koliseo\n", __FILE__, __LINE__, __func__);
         return false;
     }
-    if(array->count >= array->capacity) {
-        size_t old_cap = array->capacity;
-        size_t new_cap = old_cap?old_cap*2:4;
-        // size_t new_size = new_cap * sizeof(DARRAY_T);
-        array->items = KLS_REPUSH_T(array->allocator.t_kls, array->items, DARRAY_T, old_cap, new_cap);
-        if (!array->items) {
-            fprintf(stderr, "In %s, at %i: %s(): failed KLS_REPUSH()\n", __FILE__, __LINE__, __func__);
-            return false;
-        }
-        array->capacity = new_cap;
-    }
+    if (!DARRAY_reserve(array, array->count + 1)) return false;
     array->items[array->count++] = item;
     return true;
 }
@@ -254,6 +266,7 @@ DARRAY_sort(
 #undef DARRAY_sort
 #undef DARRAY_HAS_SORT
 #endif // DARRAY_HAS_SORT
+#undef DARRAY_reserve
 #ifdef DARRAY_DECLS_ONLY
 #undef DARRAY_DECLS_ONLY
 #endif // DARRAY_DECLS_ONLY
